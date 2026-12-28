@@ -4,109 +4,66 @@ import { useState } from "react";
 import Link from "next/link";
 import { InvestmentAccounts } from "@/components/InvestmentAccounts";
 import { Section } from "@/components/planner/Section";
-import { ROW_BUTTON } from "@/components/ui/Card";
+import { Figures } from "@/components/ui/Figures";
 import { plural } from "@/lib/date";
-import { accountColour, accountName, Dashboard, inAccount, longDay, PartProps, percent, percentChange, splitDeposit, sum, tone, whole, wholeChange } from "@/lib/investments";
-import { Line, Reading, Table, TimeChart } from "./charts";
+import { accountColour, accountName, Dashboard, inAccount, longDay, PartProps, percent, percentChange, sum, tone, whole, wholeChange } from "@/lib/investments";
+import { BarList, Line, Reading, Table, TimeChart } from "./charts";
 
-const LINK = "underline underline-offset-4 hover:text-fg";
-
-/** What is off, where the next deposit goes, and whether it pays off. */
 export function Overview({ data, account, onChange }: PartProps & { onChange: () => void }) {
+  const v = data.views[account];
   const all = account === "all";
+  const held = inAccount(data.holdings, account).filter((h) => h.quantity > 0);
+  const largest = held.filter((h) => h.value > 0).slice(0, 10);
+
   return (
     <div className="space-y-4">
+      <div className="mb-6 [&>dl]:mb-3">
+        <Figures
+          items={[
+            { name: all ? "Value today" : `${accountName(data, account)} today`, value: whole(v.value), note: v.putIn > 0 ? `${wholeChange(v.gain)} (${percentChange(v.gainPct)}) on what you put in` : "Record a transfer into the account to see your gain.", tone: v.putIn > 0 ? tone(v.gain) : undefined },
+            { name: "Put in", value: whole(v.putIn), note: v.moneyWeighted === null ? "" : `${percentChange(v.moneyWeighted)} a year` },
+            { name: "Last trading day", value: v.dayChange === null ? "–" : wholeChange(v.dayChange), note: v.dayChangePct === null ? "" : percentChange(v.dayChangePct, 2), tone: tone(v.dayChange) },
+            { name: "Cash", value: whole(v.cash), note: v.value > 0 ? `${percent(v.cash / v.value)} of the total` : "" },
+          ]}
+        />
+        <p className="text-sm text-muted">{priceNote(data)} {data.holdings.length > 0 && <Link href="/investments?view=sources" className="underline underline-offset-4 hover:text-fg">See the sources</Link>}</p>
+      </div>
+
+      <History data={data} account={account} />
+
+      <div className="grid gap-4 items-start lg:grid-cols-2">
+        {all && (
+          <Section title="Where the money sits">
+            <BarList rows={data.groups.map((g) => ({ name: g.name, value: g.value, colour: g.name === "Cash" ? "var(--faint)" : undefined, text: `${whole(g.value)} · ${percent(g.value / v.value, 0)}` }))} />
+          </Section>
+        )}
+        <Section title="Largest holdings" side={v.value > 0 && largest.length > 1 ? `${percent(sum(largest, (h) => h.value) / v.value, 0)} of the total` : undefined}>
+          {largest.length ? (
+            <>
+              <BarList rows={largest.map((h) => ({ name: h.name, value: h.value, colour: accountColour(data, h.accountId), text: `${whole(h.value)} · ${percent(h.value / v.value, 0)}` }))} />
+              {all && data.accounts.length > 1 && (
+                <ul role="list" className="mt-2 flex flex-wrap gap-x-4 text-xs text-muted">
+                  {data.accounts.filter((a) => a.holdingsValue > 0).map((a) => <li key={a.id} className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-[3px]" style={{ background: accountColour(data, a.id) }} />{a.name}</li>)}
+                </ul>
+              )}
+            </>
+          ) : <p className="pt-3 text-sm text-muted">No holdings yet. Add a trade under Accounts.</p>}
+        </Section>
+        {!all && <ResultPerHolding data={data} account={account} />}
+      </div>
+
       {data.alerts.length > 0 && all && (
         <Section title="Worth checking">
-          <ul role="list" className="divide-y divide-line text-[15px]">
-            {data.alerts.map((a) => <li key={a.text} className={`py-3 ${a.kind === "warn" ? "text-fg" : "text-muted"}`}>{a.text}</li>)}
+          <ul role="list" className="divide-y divide-line text-sm">
+            {data.alerts.map((a) => <li key={a.text} className={`py-2.5 ${a.kind === "warn" ? "text-fg" : "text-muted"}`}>{a.text}</li>)}
           </ul>
         </Section>
       )}
-      {all ? <Mix data={data} /> : <Positions data={data} account={account} />}
-      <History data={data} account={account} />
-      <InvestmentAccounts accounts={all ? data.accounts : data.accounts.filter((a) => a.id === account)} onChange={onChange} />
+
+      {all && data.accounts.length > 1 && <SideBySide data={data} />}
+      {all && <InvestmentAccounts accounts={data.accounts} onChange={onChange} />}
     </div>
   );
-}
-
-/** Each part of the portfolio against its target, with the next deposit split over what is short. */
-function Mix({ data }: { data: Dashboard }) {
-  const [deposit, setDeposit] = useState("1000");
-  const targets = data.settings.targets;
-  const now = Object.fromEntries(data.groups.map((g) => [g.name, g.value]));
-  const names = [...data.groups.map((g) => g.name), ...Object.keys(targets ?? {}).filter((k) => !(k in now) && targets![k] > 0)];
-  const total = data.views.all.value;
-  const target = (k: string) => targets?.[k] ?? 0;
-  const buy = splitDeposit(names, now, target, Math.max(0, Number(deposit) || 0));
-  if (!names.length) return null;
-  return (
-    <Section
-      title={targets ? "Where the next deposit goes" : "Where your money is"}
-      side={targets
-        ? <label className="flex items-center gap-2">Deposit, {data.currency} <input type="number" min={0} step={100} value={deposit} onChange={(e) => setDeposit(e.target.value)} className="h-9 w-28 rounded-lg border border-line-strong bg-surface px-2 text-right text-sm text-fg" /></label>
-        : <Link href="/investments?view=holdings" className={LINK}>All holdings</Link>}
-    >
-      <Table head={targets ? ["", "Value", "Now", "Target", "Against target", "Put here"] : ["", "Value", "Share"]} className="[&_table]:text-[15px]">
-        {names.map((k, i) => {
-          const value = now[k] ?? 0;
-          const off = value - (total * target(k)) / 100;
-          return (
-            <tr key={k}>
-              <th scope="row" className="!font-[550]">{k}</th>
-              <td>{whole(value)}</td>
-              <td>{percent(total ? value / total : 0)}</td>
-              {targets && <td>{target(k)}%</td>}
-              {targets && <td className={Math.abs(off) / total > data.settings.drift / 100 ? "text-loss" : "text-muted"}>{Math.abs(off) < total / 200 ? "On target" : `${whole(Math.abs(off))} ${off > 0 ? "over" : "under"}`}</td>}
-              {targets && <td className="font-semibold text-fg">{buy[i] >= 0.5 ? whole(buy[i]) : "–"}</td>}
-            </tr>
-          );
-        })}
-        <tr className="font-semibold text-fg">
-          <th scope="row" className="!font-semibold">Total</th>
-          <td>{whole(total)}</td><td>{percent(1, 0)}</td>
-          {targets && <><td /><td /><td>{whole(sum(buy, (x) => x))}</td></>}
-        </tr>
-      </Table>
-      {!targets && (
-        <div className="-mx-5 flex items-center justify-between gap-4 pl-5 pr-3 py-2 border-t border-line text-sm text-muted">
-          Set the mix you want, and this table shows where your next deposit should go.
-          <Link href="/investments?view=target" className={`${ROW_BUTTON} inline-flex items-center`}>Set target mix</Link>
-        </div>
-      )}
-      <PriceNote data={data} />
-    </Section>
-  );
-}
-
-const TOP = 10;
-
-/** One account's holdings, largest first. */
-function Positions({ data, account }: PartProps) {
-  const v = data.views[account];
-  const held = inAccount(data.holdings, account).filter((h) => h.quantity > 0).sort((a, b) => b.value - a.value);
-  const rest = held.slice(TOP);
-  const share = (n: number) => percent(v.value > 0 ? n / v.value : null);
-  return (
-    <Section title={accountName(data, account)} side={<Link href={`/investments?view=holdings&account=${account}`} className={LINK}>All holdings</Link>}>
-      {held.length || v.value ? (
-        <Table head={["", "Value", "Share", "Gain or loss"]} className="[&_table]:text-[15px]">
-          {held.slice(0, TOP).map((h) => (
-            <tr key={h.symbol}><th scope="row" className="!font-[550]">{h.name}</th><td>{whole(h.value)}</td><td>{share(h.value)}</td><td className={tone(h.total)}>{wholeChange(h.total)}</td></tr>
-          ))}
-          {rest.length > 0 && <tr className="text-muted"><th scope="row">{plural(rest.length, "smaller holding")}</th><td>{whole(sum(rest, (h) => h.value))}</td><td>{share(sum(rest, (h) => h.value))}</td><td className={tone(sum(rest, (h) => h.total))}>{wholeChange(sum(rest, (h) => h.total))}</td></tr>}
-          <tr><th scope="row">Cash</th><td>{whole(v.cash)}</td><td>{share(v.cash)}</td><td>–</td></tr>
-          <tr className="font-semibold text-fg"><th scope="row" className="!font-semibold">Total</th><td>{whole(v.value)}</td><td>{percent(1, 0)}</td><td className={tone(v.gain)}>{wholeChange(v.gain)}</td></tr>
-        </Table>
-      ) : <p className="py-5 text-[15px] text-muted">No holdings yet. Add a trade below.</p>}
-      <PriceNote data={data} />
-    </Section>
-  );
-}
-
-function PriceNote({ data }: { data: Dashboard }) {
-  const text = priceNote(data);
-  return text && <p className="mt-3 text-xs text-muted">{text} <Link href="/investments?view=sources" className={LINK}>See the sources</Link></p>;
 }
 
 /** Where the prices come from, and from when. */
@@ -195,6 +152,41 @@ function History({ data, account }: PartProps) {
         />
         {against.length > 0 && <p className="mt-2 text-xs text-muted">The index funds show the same deposits on the same days, up to {longDay(data.accounts.find((a) => a.statementDate)?.statementDate ?? data.lastDay)}, without fees.</p>}
       </div>
+    </Section>
+  );
+}
+
+function ResultPerHolding({ data, account }: PartProps) {
+  const rows = inAccount(data.holdings, account).filter((h) => Math.abs(h.total) >= 1).sort((a, b) => b.total - a.total);
+  if (!rows.length) return null;
+  const shown = rows.length > 16 ? [...rows.slice(0, 8), ...rows.slice(-8)] : rows;
+  return (
+    <Section title="Gain or loss per holding" side={shown.length < rows.length ? "8 best and 8 worst" : undefined}>
+      <BarList
+        format={wholeChange}
+        rows={shown.map((h) => ({ name: h.name, value: h.total, colour: h.total < 0 ? "var(--loss)" : "var(--gain)", detail: `Held ${wholeChange(h.unrealised)}, sold ${wholeChange(h.realised)}, income ${whole(h.income)}` }))}
+      />
+    </Section>
+  );
+}
+
+function SideBySide({ data }: { data: Dashboard }) {
+  const ids = [...data.accounts.map((a) => a.id), "all"];
+  const money = (f: (id: string) => number, change = false) => ids.map((id) => <td key={id} className={change ? tone(f(id)) : ""}>{(change ? wholeChange : whole)(f(id))}</td>);
+  const income = (id: string) => sum(inAccount(data.income, id), (r) => r.net);
+  const fees = (id: string) => sum(inAccount(data.fees, id), (r) => r.amount);
+  return (
+    <Section title="Accounts side by side">
+      <Table head={["", ...ids.map((id) => (id === "all" ? "Total" : accountName(data, id)))]}>
+        <tr><th scope="row">Value</th>{money((id) => data.views[id].value)}</tr>
+        <tr><th scope="row">Money put in</th>{money((id) => data.views[id].putIn)}</tr>
+        <tr><th scope="row">Gain or loss</th>{money((id) => data.views[id].gain, true)}</tr>
+        <tr><th scope="row">Return on money put in</th>{ids.map((id) => <td key={id} className={tone(data.views[id].gainPct)}>{percentChange(data.views[id].gainPct)}</td>)}</tr>
+        <tr><th scope="row">Income received</th>{money(income)}</tr>
+        <tr><th scope="row">Fees paid</th>{money(fees)}</tr>
+        <tr><th scope="row">Cash</th>{money((id) => data.views[id].cash)}</tr>
+        <tr><th scope="row">Share of the total</th>{ids.map((id) => <td key={id}>{percent(data.views.all.value ? data.views[id].value / data.views.all.value : null)}</td>)}</tr>
+      </Table>
     </Section>
   );
 }

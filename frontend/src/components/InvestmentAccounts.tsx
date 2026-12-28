@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { TrendingUp } from "lucide-react";
-import { Card, ROW_BUTTON } from "@/components/ui/Card";
+import { Plus, Receipt, TrendingUp } from "lucide-react";
 import { addInvestmentFee, createAccount } from "@/lib/api";
 import { localISO } from "@/lib/date";
 import { fmt } from "@/lib/format";
@@ -22,45 +21,80 @@ const signed = (n: number) => (n < 0 ? "−" : "") + fmt(n);
 const inputCls =
   "w-full h-10 border border-line-strong rounded-xl px-3 text-sm bg-surface focus:outline-none focus:ring-2 focus:ring-accent";
 
-/** What can be recorded in each investment account, beside its cash. */
+/** Investment accounts with their cash and holdings, and the actions that belong to an account. */
 export function InvestmentAccounts({ accounts, onChange }: { accounts: InvestmentAccount[]; onChange: () => void }) {
   if (accounts.length === 0) return <NoInvestmentAccount onCreated={onChange} />;
   return (
-    <Card title="Record a trade or a fee">
-      <ul role="list" className="divide-y divide-line">
-        {accounts.map((a) => <AccountRow key={a.id} account={a} onChange={onChange} />)}
+    <section aria-labelledby="inv-accounts-h" className="space-y-3">
+      <div>
+        <h2 id="inv-accounts-h" className="text-base font-semibold text-fg">Accounts</h2>
+        <p className="text-xs text-muted mt-0.5">
+          Move money in with a transfer. A buy takes its price and fees from the account&apos;s cash; a sell puts the
+          proceeds back.
+        </p>
+      </div>
+      <ul role="list" className="grid gap-3 md:grid-cols-2">
+        {accounts.map((a) => (
+          <AccountCard key={a.id} account={a} onChange={onChange} />
+        ))}
       </ul>
-      <p className="px-5 py-3 border-t border-line text-xs text-muted">
-        Move money in with a transfer. A buy takes its price and fees from the account&apos;s cash; a sell puts the proceeds back.
-      </p>
-    </Card>
+    </section>
   );
 }
 
-function AccountRow({ account: a, onChange }: { account: InvestmentAccount; onChange: () => void }) {
+function AccountCard({ account: a, onChange }: { account: InvestmentAccount; onChange: () => void }) {
   const [feeOpen, setFeeOpen] = useState(false);
   return (
-    <li className="px-5 py-3">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <div className="flex-1 min-w-48">
-          <Link href={`/accounts/${a.id}`} className="block truncate text-[15px] font-[550] text-fg hover:underline">{a.name}</Link>
-          <p className={`text-sm ${a.cash < -0.005 ? "text-neg" : "text-muted"}`}>{signed(a.cash)} cash</p>
+    <li className="min-w-0 bg-surface border border-line rounded-2xl p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <Link href={`/accounts/${a.id}`} className="font-semibold text-fg hover:underline truncate block">
+            {a.name}
+          </Link>
           {a.type !== "investment" && (
             <p className="text-xs text-muted">
               Type: {a.type}. <Link href="/accounts" className="text-accent-text underline">Change it to Investment</Link>
             </p>
           )}
         </div>
-        <div className="flex gap-2">
-          <button type="button" onClick={() => setFeeOpen((o) => !o)} aria-expanded={feeOpen} className={ROW_BUTTON}>Add fee</button>
-          <Link href={`/investments/trades?account=${a.id}`} className={`${ROW_BUTTON} inline-flex items-center`}>Add trade</Link>
-        </div>
+        <p className="text-lg font-semibold text-fg shrink-0">{signed(a.total)}</p>
       </div>
+      <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
+        <div className="rounded-xl bg-surface-2 px-3 py-2">
+          <dt className="text-xs text-muted">Investments</dt>
+          <dd className="text-fg">{signed(a.holdingsValue)}</dd>
+        </div>
+        <div className="rounded-xl bg-surface-2 px-3 py-2">
+          <dt className="text-xs text-muted">Cash</dt>
+          <dd className={`${a.cash < 0 ? "text-neg" : "text-fg"}`}>{signed(a.cash)}</dd>
+        </div>
+      </dl>
+      {a.holdings.length > 0 && (
+        <p className="mt-2 text-xs text-muted truncate">
+          {a.holdings.map((h) => h.ticker).join(" · ")}
+        </p>
+      )}
       {a.cash < -0.005 && (
         <p className="mt-2 text-xs text-muted">
           Cash is below zero: add the transfer that paid for these buys (from your bank account to {a.name}).
         </p>
       )}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Link
+          href={`/investments/trades?account=${a.id}`}
+          className="h-9 px-3 inline-flex items-center gap-1.5 rounded-xl bg-accent text-accent-ink text-sm font-medium hover:bg-accent-hover"
+        >
+          <Plus size={15} aria-hidden="true" /> Add trade
+        </Link>
+        <button
+          type="button"
+          onClick={() => setFeeOpen((o) => !o)}
+          aria-expanded={feeOpen}
+          className="h-9 px-3 inline-flex items-center gap-1.5 rounded-xl border border-line-strong text-sm font-medium text-fg hover:bg-surface-2"
+        >
+          <Receipt size={15} aria-hidden="true" /> Add fee
+        </button>
+      </div>
       {feeOpen && (
         <FeeForm
           accountId={a.id}

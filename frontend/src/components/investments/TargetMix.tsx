@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Section } from "@/components/planner/Section";
 import { saveInvestmentSettings } from "@/lib/api";
-import { Dashboard, InvestmentSettings, percent, splitDeposit, sum, whole } from "@/lib/investments";
+import { Dashboard, InvestmentSettings, percent, sum, whole } from "@/lib/investments";
 import { showNotice } from "@/lib/notice";
 import { Table } from "./charts";
 
@@ -34,7 +34,10 @@ export function TargetMix({ data, onSaved }: { data: Dashboard; onSaved: () => v
   const target = (k: string) => Number(targets[k]) || 0;
   const all = sum(names, target);
   const add = Math.max(0, Number(deposit) || 0);
-  const buy = splitDeposit(names, now, target, add);
+  // The deposit goes to the lines furthest below their target; what is left over follows the targets.
+  const short = names.map((k) => Math.max(0, ((total + add) * target(k)) / 100 - (now[k] ?? 0)));
+  const missing = sum(short, (x) => x);
+  const buy = short.map((x, i) => (missing > add ? (x / missing) * add : x + ((add - missing) * target(names[i])) / (all || 1)));
 
   async function save(settings: InvestmentSettings, text: string) {
     setSaving(true);

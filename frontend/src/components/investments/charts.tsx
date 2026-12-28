@@ -1,6 +1,7 @@
 "use client";
 
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect, useId, useState } from "react";
+import { currencySymbol } from "@/lib/format";
 import { whole } from "@/lib/investments";
 
 export interface Line {
@@ -202,6 +203,57 @@ export function BarList({ rows, format = whole }: { rows: Bar[]; format?: (n: nu
         );
       })}
     </ul>
+  );
+}
+
+/** Stacked columns per year. Amounts below zero (refunds) are taken off the total and listed in the table. */
+export function YearBars({ years, kinds, values, label }: { years: string[]; kinds: string[]; values: number[][]; label: string }) {
+  const id = useId();
+  const [asTable, setAsTable] = useState(false);
+  const totals = values.map((v) => v.reduce((a, b) => a + b, 0));
+  const top = Math.max(1, ...values.map((v) => v.reduce((a, b) => a + Math.max(0, b), 0)));
+  const colour = (k: number) => (kinds[k] === "Other" ? "var(--faint)" : `var(--chart-${(k % 7) + 1})`);
+  return (
+    <figure className="pt-3">
+      <div className="flex items-start justify-between gap-4">
+        {kinds.length > 1 ? (
+          <ul role="list" className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+            {kinds.map((k, i) => <li key={k} className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-[3px]" style={{ background: colour(i) }} />{k}</li>)}
+          </ul>
+        ) : <span />}
+        <button type="button" aria-controls={id} onClick={() => setAsTable((t) => !t)} className="shrink-0 text-xs text-muted underline underline-offset-4 hover:text-fg">{asTable ? "Show chart" : "Show table"}</button>
+      </div>
+      <div id={id}>
+        {asTable ? (
+          <Table head={["Year", ...kinds, "Total"]}>
+            {years.map((y, i) => (
+              <tr key={y}>
+                <th scope="row">{y}</th>
+                {values[i].map((v, k) => <td key={kinds[k]}>{v ? v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "–"}</td>)}
+                <td className="font-medium">{totals[i].toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+              </tr>
+            ))}
+          </Table>
+        ) : (
+          <div role="img" aria-label={`${label}: ${years.map((y, i) => `${y} ${whole(totals[i])}`).join(", ")}`} className="mt-4 h-52 flex items-end justify-around gap-2 border-b border-line-strong">
+            {years.map((y, i) => (
+              <div key={y} className="group relative h-full flex-1 max-w-20 flex flex-col justify-end items-center">
+                <span className="text-xs text-fg-2 pb-1.5 whitespace-nowrap">{shortMoney(totals[i])}</span>
+                <div className="w-6 flex flex-col-reverse gap-[2px] rounded-t-[4px] overflow-hidden group-hover:opacity-80" style={{ height: `${(values[i].reduce((a, b) => a + Math.max(0, b), 0) / top) * 86}%` }}>
+                  {values[i].map((v, k) => v > 0 && <span key={kinds[k]} className="block min-h-px" style={{ background: colour(k), flexGrow: v, flexBasis: 0 }} />)}
+                </div>
+                <div className="pointer-events-none hidden group-hover:block absolute top-0 left-1/2 -translate-x-1/2 z-10 w-max max-w-60 rounded-lg border border-line bg-surface px-3 py-2 text-xs shadow-soft">
+                  <p className="font-medium text-fg">{y}: {whole(totals[i])}</p>
+                  {values[i].map((v, k) => v !== 0 && <p key={kinds[k]} className="flex justify-between gap-4 text-muted"><span>{kinds[k]}</span><span className="text-fg-2">{whole(v)}</span></p>)}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+        {!asTable && <div aria-hidden="true" className="flex justify-around gap-2 pt-1.5 text-xs text-muted">{years.map((y) => <span key={y} className="flex-1 max-w-20 text-center">{y}</span>)}</div>}
+      </div>
+      <figcaption className="sr-only">{label}, amounts in {currencySymbol()}</figcaption>
+    </figure>
   );
 }
 
