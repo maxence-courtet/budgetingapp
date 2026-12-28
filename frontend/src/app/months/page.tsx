@@ -102,7 +102,7 @@ export default function MonthsPage() {
         action={
           <button
             onClick={() => setShowForm(!showForm)}
-            className="flex items-center gap-1.5 px-3.5 py-2 border border-line-strong text-fg text-sm font-medium rounded-xl hover:border-accent transition-colors"
+            className="flex items-center gap-1.5 h-10 px-3.5 border border-line-strong text-fg text-sm font-semibold rounded-xl hover:bg-surface-2 transition-colors"
           >
             {showForm ? "Cancel" : <><CalendarPlus size={16} aria-hidden="true" /> New month</>}
           </button>
@@ -201,7 +201,7 @@ export default function MonthsPage() {
         <div className="space-y-6">
           {years.map((year) => (
             <section key={year} aria-labelledby={`year-${year}`}>
-              <h2 id={`year-${year}`} className="px-1 mb-2 font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+              <h2 id={`year-${year}`} className="px-1 mb-2 text-xs text-muted">
                 {year}
               </h2>
               <ul role="list" className="bg-surface rounded-2xl border border-line divide-y divide-line overflow-hidden">
@@ -221,26 +221,26 @@ export default function MonthsPage() {
                           </span>
                           {planned !== null && (
                             <span
-                              className="mt-2 block h-1 w-full max-w-[12rem] rounded-full bg-surface-2 overflow-hidden"
+                              className="mt-2 block h-1.5 w-full max-w-[12rem] rounded-full bg-surface-2 overflow-hidden"
                               title={`${fmt(m.spending)} of ${fmt(m.plannedSpending)} planned spending`}
                             >
                               <span
-                                className={`block h-full rounded-full ${planned > 1 ? "bg-neg" : "bg-accent"}`}
+                                className={`block h-full rounded-full ${planned > 1 ? "bg-bar-late" : "bg-bar"}`}
                                 style={{ width: `${Math.min(planned, 1) * 100}%` }}
                               />
                             </span>
                           )}
                         </span>
-                        <span className="hidden sm:flex flex-col items-end text-xs font-mono">
-                          <span className="text-pos">+{fmt(m.income)}</span>
-                          <span className="text-neg">-{fmt(m.spending)}</span>
+                        <span className="hidden sm:flex flex-col items-end text-xs">
+                          <span className="text-muted">in {fmt(m.income)}</span>
+                          <span className="text-muted">out {fmt(m.spending)}</span>
                         </span>
                         <span className="text-right">
-                          <span className={`block text-[15px] font-semibold font-mono ${m.net >= 0 ? "text-pos" : "text-neg"}`}>
+                          <span className={`block text-[15px] font-semibold ${m.net >= 0 ? "text-fg" : "text-neg"}`}>
                             {m.net >= 0 ? "+" : "-"}
                             {fmt(m.net)}
                           </span>
-                          <span className="block sm:hidden text-[11px] text-muted font-mono">
+                          <span className="block sm:hidden text-[11px] text-muted">
                             out {fmt(m.spending)}
                           </span>
                         </span>

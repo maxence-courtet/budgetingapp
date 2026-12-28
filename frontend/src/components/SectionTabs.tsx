@@ -1,53 +1,39 @@
 "use client";
 
-import Link from "next/link";
+import { Tabs } from "@/components/ui/Tabs";
 import { usePathname } from "next/navigation";
 import { usePreferences } from "@/components/PreferencesProvider";
 import { moneyItems, lifeItems, plannerItems, isEnabled, matchesPath } from "@/lib/nav";
 
 /**
- * The pages of the current section (Money or Life) as tabs. On phones these replace the sidebar;
- * on desktop the Money tabs stay so the section reads as one place.
+ * The pages of the current section as tabs. On phones they top every page of the section, instead of the side menu.
+ * On larger screens only Money has them, under its title (`underTitle`, see PageHeader): it is one line in the side menu.
  */
-export function SectionTabs() {
+export function SectionTabs({ underTitle = false }: { underTitle?: boolean }) {
   const pathname = usePathname();
   const { modules } = usePreferences();
 
-  for (const [section, items, desktop] of [
-    ["Money", moneyItems, true],
-    ["Life", lifeItems, false],
-    ["Planner", plannerItems, false],
+  for (const [section, items] of [
+    ["Money", moneyItems],
+    ["Life", lifeItems],
+    ["Planner", plannerItems],
   ] as const) {
-    const visible = items.filter((i) => isEnabled(i, modules));
+    // The side menu has its own line for investments.
+    const visible = items.filter((i) => isEnabled(i, modules) && !(underTitle && i.href === "/investments"));
     // Detail pages (a month, an account) keep their own back links instead.
     const current = visible.find((i) => i.href === pathname || i.also?.includes(pathname));
-    if (!current || visible.length < 2) continue;
+    if (!current || visible.length < 2 || (underTitle && section !== "Money")) continue;
     return (
-      <nav aria-label={section} className={`-mx-4 sm:mx-0 mb-5 ${desktop ? "" : "lg:hidden"}`}>
-        <ul role="list" className="flex gap-1 overflow-x-auto px-4 sm:px-0 [scrollbar-width:none]">
-          {visible.map((item) => {
-            const active = matchesPath(item, pathname);
-            const Icon = item.icon;
-            return (
-              <li key={item.href} className="shrink-0">
-                <Link
-                  href={item.href}
-                  aria-current={active ? "page" : undefined}
-                  data-tour={item.href === "/reports" ? "reports" : undefined}
-                  className={`flex items-center gap-2 h-9 px-3.5 rounded-full text-sm font-medium border transition-colors ${
-                    active
-                      ? "bg-fg text-canvas border-fg"
-                      : "bg-surface text-muted border-line hover:text-fg hover:border-line-strong"
-                  }`}
-                >
-                  <Icon size={15} aria-hidden="true" />
-                  {item.label}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
+      <Tabs
+        label={section}
+        className={underTitle ? "hidden lg:block mt-1" : "mb-5 lg:hidden"}
+        items={visible.map((i) => ({
+          href: i.href,
+          label: i.tab ?? i.label,
+          current: matchesPath(i, pathname),
+          tour: i.href === "/reports" ? "reports" : undefined,
+        }))}
+      />
     );
   }
   return null;

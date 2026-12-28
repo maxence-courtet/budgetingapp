@@ -1,7 +1,6 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { LoadFailed } from "@/components/ui/LoadFailed";
@@ -10,9 +9,13 @@ import { NewPlan } from "@/components/training/NewPlan";
 import { Progress } from "@/components/training/Progress";
 import { Setup } from "@/components/training/Setup";
 import { useTraining } from "@/components/training/useTraining";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Tabs } from "@/components/ui/Tabs";
+import { WeekFigures } from "@/components/training/WeekFigures";
 import { WeekStrip } from "@/components/training/WeekStrip";
 import { WeekView } from "@/components/training/WeekView";
-import { localISO } from "@/lib/date";
+import { ROW_BUTTON } from "@/components/ui/Card";
+import { localISO, plural } from "@/lib/date";
 import { currentWeek } from "@/lib/training";
 
 const VIEWS = [
@@ -51,26 +54,23 @@ function Training() {
   const go = (to: Record<string, string | number | null>) => router.replace(address(to), { scroll: false });
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <h1 className="text-[26px] font-semibold tracking-tight text-fg">{creating || !plan ? "New training plan" : plans.length > 1 ? "Training" : plan.title}</h1>
-        {!creating && plan && (
+    <div>
+      <PageHeader
+        title={creating || !plan ? "New training plan" : "Training"}
+        note={!creating && plan && plans.length < 2 ? `${plan.title}, ${plural(plan.weeks, "week")}` : undefined}
+        action={!creating && plan && (
           <>
             {plans.length > 1 && (
-              <select aria-label="Plan" value={plan.id} onChange={(e) => router.push(`/planner/training?plan=${e.target.value}`)} className="h-9 rounded-lg border border-line-strong bg-surface px-2 text-sm">
+              <select aria-label="Plan" value={plan.id} onChange={(e) => router.push(`/planner/training?plan=${e.target.value}`)} className="h-10 rounded-lg border border-line-strong bg-surface px-2 text-sm">
                 {plans.map((p) => <option key={p.id} value={p.id}>{p.title}{p.status === "DONE" ? " (finished)" : ""}</option>)}
               </select>
             )}
-            <button type="button" onClick={() => setCreating(true)} className="text-sm text-muted underline underline-offset-4 hover:text-fg">New plan</button>
-            <nav aria-label="View" className="flex gap-4 text-sm ml-auto">
-              {VIEWS.map((v) => (
-                <Link key={v.id} href={address({ view: v.id })} aria-current={v.id === view ? "page" : undefined} className={`py-1 border-b-2 ${v.id === view ? "border-fg text-fg font-medium" : "border-transparent text-muted hover:text-fg"}`}>{v.label}</Link>
-              ))}
-            </nav>
+            <button type="button" onClick={() => setCreating(true)} className={ROW_BUTTON}>New plan</button>
           </>
         )}
-      </div>
-      {training.error && <ErrorBanner message={training.error} onDismiss={() => training.setError("")} />}
+      />
+      {!creating && plan && <Tabs label="View" items={VIEWS.map((v) => ({ href: address({ view: v.id }), label: v.label, current: v.id === view }))} />}
+      {training.error && <div className="mb-5"><ErrorBanner message={training.error} onDismiss={() => training.setError("")} /></div>}
       {creating || !plan ? (
         <NewPlan
           training={training}
@@ -85,6 +85,7 @@ function Training() {
         <Setup training={training} plan={plan} onDeleted={() => { training.retry(); router.replace("/planner/training"); }} />
       ) : (
         <>
+          <WeekFigures plan={plan} week={week} />
           <WeekStrip plan={plan} week={week} onPick={(w) => go({ week: w })} />
           <WeekView training={training} plan={plan} week={week} onWeek={(w) => go({ week: w })} open={session?.id ?? null} onOpen={(id) => go(id ? { session: id } : { week })} />
         </>

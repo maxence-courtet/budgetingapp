@@ -7,6 +7,7 @@ import { localISO, plural } from "@/lib/date";
 import { showDay } from "@/lib/planner";
 import { blocksOf, DAYS, dateIn, isLogged, Plan, Session, volumes, workoutOf } from "@/lib/training";
 import { FIELD, LABEL, PRIMARY, SECONDARY } from "@/components/planner/TaskEditor";
+import { Card, CardNote } from "@/components/ui/Card";
 import { Section } from "@/components/planner/Section";
 import { Tick } from "@/components/planner/Tick";
 import { SessionPanel } from "./SessionPanel";
@@ -56,30 +57,36 @@ export function WeekView({ training, plan, week, onWeek, open, onOpen }: {
   )[0];
 
   const arrange = (days: number[] | null) => change("The week wasn’t rearranged", () => arrangeTrainingWeek(plan.id, week, days));
+  // Beside the week there is room for one anyway: the next one to do.
+  const next = sessions.filter((s) => s.date && !s.done).sort((a, b) => a.date!.localeCompare(b.date!));
+  // It stays the same one while the week is open, also once logging it has made it done.
+  const [suggested, setSuggested] = useState<{ week: number; id?: string } | null>(null);
+  if (suggested?.week !== week) setSuggested({ week, id: (next.find((s) => s.date! >= today) ?? next[0])?.id });
+  const upcoming = sessions.find((s) => s.id === suggested?.id);
   const row = (s: Session) => (
-    <SessionRow key={s.id} session={s} open={s.id === open} onOpen={() => onOpen(s.id === open ? null : s.id)} onDone={(d) => update(s, { done: d })} />
+    <SessionRow key={s.id} session={s} open={s.id === (open ?? (wide ? upcoming?.id : null))} onOpen={() => onOpen(s.id === open ? null : s.id)} onDone={(d) => update(s, { done: d })} />
   );
   const panel = session && <SessionPanel key={session.id} session={session} plan={plan} training={training} onClose={() => onOpen(null)} />;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 pt-2">
         <div className="flex items-center gap-2 mr-auto">
           <button type="button" disabled={week === 1} onClick={() => onWeek(week - 1)} aria-label="Week before" className="w-8 h-8 -ml-2 flex items-center justify-center text-muted hover:text-fg disabled:opacity-30"><ChevronLeft size={18} aria-hidden="true" /></button>
           <h2 className="text-base font-semibold" aria-live="polite">Week {week}, {showDay(dateIn(plan, week, 0))} to {showDay(dateIn(plan, week, 6))}</h2>
           <button type="button" disabled={week === plan.weeks} onClick={() => onWeek(week + 1)} aria-label="Week after" className="w-8 h-8 flex items-center justify-center text-muted hover:text-fg disabled:opacity-30"><ChevronRight size={18} aria-hidden="true" /></button>
           {(settings.label || settings.light) && <span className="text-sm text-muted">{settings.label ?? "Lighter week"}</span>}
         </div>
-        <fieldset className="flex items-center gap-1.5 text-sm">
+        <fieldset className="flex flex-wrap items-center gap-1.5 text-sm">
           <legend className="sr-only">Days you can train</legend>
-          <span aria-hidden="true" className="mr-1.5 text-muted">Days you can train</span>
+          <span aria-hidden="true" className="mr-1.5 text-muted max-sm:w-full">Days you can train</span>
           {DAYS.map((d, i) => (
             <button
               key={d}
               type="button"
               aria-pressed={free.includes(i)}
               onClick={() => arrange(free.includes(i) ? free.filter((x) => x !== i) : [...free, i])}
-              className={`h-8 w-11 rounded-md border text-xs font-medium ${free.includes(i) ? "border-line-strong text-fg hover:border-fg" : "border-transparent bg-surface-2 text-faint line-through hover:text-fg"}`}
+              className={`h-8 w-10 sm:w-11 rounded-md border text-xs font-medium ${free.includes(i) ? "border-line-strong text-fg hover:border-fg" : "border-transparent bg-surface-2 text-faint line-through hover:text-fg"}`}
             >
               {d}
             </button>
@@ -92,16 +99,16 @@ export function WeekView({ training, plan, week, onWeek, open, onOpen }: {
         {close && <span className="block">{close} are on days next to each other, and both are hard. Move one if you can.</span>}
       </p>
 
-      <div className="grid gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] items-start">
-        <div className="space-y-6 min-w-0">
-          <div className="border-t border-fg">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] items-start">
+        <div className="space-y-4 min-w-0">
+          <Card>
             {ALL.map((d) => {
               const date = dateIn(plan, week, d);
               const list = sessions.filter((s) => s.date === date);
               const food = plan.settings.food;
               const kcal = food && food.kcal + list.reduce((n, s) => n + (workoutOf(plan, s)?.kcal ?? 0), 0);
               return (
-                <section key={d} aria-label={showDay(date, { weekday: "long", day: "numeric", month: "long" })} className="group/day grid grid-cols-[4.5rem_minmax(0,1fr)] gap-3 border-b border-line py-2">
+                <section key={d} aria-label={showDay(date, { weekday: "long", day: "numeric", month: "long" })} className="group/day grid grid-cols-[4rem_minmax(0,1fr)] gap-3 border-b border-line last:border-b-0 pl-5 pr-2 py-2">
                   <div className={`pt-1.5 text-sm leading-tight ${date === today ? "font-semibold text-fg" : "text-muted"}`}>
                     {DAYS[d]} <span className="block text-xs">{date === today ? "Today" : showDay(date)}</span>
                   </div>
@@ -121,7 +128,7 @@ export function WeekView({ training, plan, week, onWeek, open, onOpen }: {
                 </section>
               );
             })}
-          </div>
+          </Card>
           {skipped.length > 0 && (
             <Section title="Not this week" side="Open one to give it a day">
               <ul className="pt-1">{skipped.map(row)}</ul>
@@ -132,7 +139,7 @@ export function WeekView({ training, plan, week, onWeek, open, onOpen }: {
         </div>
         {wide && (
           <div className="sticky top-6 min-w-0">
-            {panel ?? <p className="border-t border-fg pt-4 text-sm text-muted">Pick a session to see what to do and log it.</p>}
+            {panel ?? (upcoming ? <SessionPanel key={upcoming.id} session={upcoming} plan={plan} training={training} /> : <Card><CardNote title="No session open">Pick one to see what you did.</CardNote></Card>)}
           </div>
         )}
       </div>
@@ -145,9 +152,9 @@ function SessionRow({ session: s, open, onOpen, onDone }: { session: Session; op
   return (
     <li className="flex items-start gap-2">
       <span className="pt-2"><Tick done={s.done} name={s.name} onToggle={onDone} /></span>
-      <button type="button" onClick={onOpen} aria-expanded={open} className={`flex-1 min-w-0 flex items-baseline gap-3 rounded-md px-2 py-1.5 text-left text-sm ${open ? "bg-surface-2" : "hover:bg-surface-2"}`}>
+      <button type="button" onClick={onOpen} aria-expanded={open} className={`flex-1 min-w-0 flex items-baseline gap-3 rounded-md px-2 py-1.5 text-left text-[15px] ${open ? "bg-surface-2" : "hover:bg-surface-2"}`}>
         <span className={`font-medium break-words ${s.done ? "text-muted" : "text-fg"}`}>{s.name}</span>
-        <span className="text-xs text-muted">{s.summary}</span>
+        <span className="text-sm text-muted">{s.summary}</span>
         <span className="ml-auto shrink-0 text-xs text-muted">{s.done ? (isLogged(s) ? "Logged" : "Done") : missed ? "Not done" : ""}</span>
       </button>
     </li>

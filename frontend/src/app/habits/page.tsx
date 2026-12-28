@@ -412,10 +412,10 @@ export default function HabitsPage() {
                 <p className="flex items-center gap-2 min-w-0">
                   <span className="truncate text-[15px] font-medium text-fg">{habit.name}</span>
                   {habit.frequency === "WEEKLY" && (
-                    <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.04em] px-1 rounded bg-surface-2 text-muted">weekly</span>
+                    <span className="shrink-0 text-xs px-1 rounded bg-surface-2 text-muted">weekly</span>
                   )}
                 </p>
-                <p className="flex items-center gap-2 font-mono text-xs text-muted">
+                <p className="flex items-center gap-2 text-xs text-muted">
                   <span className={`flex items-center gap-0.5 ${streakTone(s.current)}`}>
                     <Flame size={12} aria-hidden="true" className={s.current >= 7 ? "fill-current" : ""} />
                     {s.current}{unit}
@@ -451,7 +451,7 @@ export default function HabitsPage() {
                   disabled={!habit.active}
                   aria-pressed={isDone}
                   aria-label={`${habit.name}, ${formatLogDate(day)}: ${isDone ? "done" : isPending ? "pending review" : "not done"}`}
-                  className={`h-10 rounded-lg flex flex-col items-center justify-center font-mono leading-none transition-colors disabled:cursor-default ${
+                  className={`h-10 rounded-lg flex flex-col items-center justify-center leading-none transition-colors disabled:cursor-default ${
                     isDone
                       ? "bg-accent text-accent-ink"
                       : isPending
@@ -506,7 +506,7 @@ export default function HabitsPage() {
                 {habit.name}
               </span>
               {habit.frequency === "WEEKLY" && (
-                <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.04em] px-1 rounded bg-surface-2 text-muted">
+                <span className="shrink-0 text-xs px-1 rounded bg-surface-2 text-muted">
                   weekly
                 </span>
               )}
@@ -516,7 +516,7 @@ export default function HabitsPage() {
 
         <span
           role="cell"
-          className={`flex items-center gap-1 font-mono text-sm ${streakTone(s.current)}`}
+          className={`flex items-center gap-1 text-sm ${streakTone(s.current)}`}
           title={`Current streak ${s.current}${unit} · best ${s.best}${unit}`}
         >
           <Flame size={14} aria-hidden="true" className={s.current >= 7 ? "fill-current" : ""} />
@@ -559,7 +559,7 @@ export default function HabitsPage() {
               );
             })}
 
-            <span role="cell" className="font-mono text-xs text-muted text-right" title="Completion over the last 30 days">
+            <span role="cell" className="text-xs text-muted text-right" title="Completion over the last 30 days">
               {Math.round(s.rate30 * 100)}%
             </span>
 
@@ -609,8 +609,8 @@ export default function HabitsPage() {
         <section aria-label="Progress" className="max-sm:contents grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="max-sm:order-1 bg-surface border border-line rounded-2xl p-4 space-y-2 sm:space-y-3">
             <div className="flex items-baseline justify-between">
-              <p className="font-mono text-[11px] text-muted uppercase tracking-[0.08em]">Level {level.level}</p>
-              <p className="font-mono text-xs text-muted">{xp.toLocaleString("en-US")} XP</p>
+              <p className="text-xs text-muted">Level {level.level}</p>
+              <p className="text-xs text-muted">{xp.toLocaleString("en-US")} XP</p>
             </div>
             <p className="text-lg sm:text-xl font-semibold tracking-tight text-fg">{level.title}</p>
             <div
@@ -643,8 +643,8 @@ export default function HabitsPage() {
                 />
               </svg>
               <div className="min-w-0">
-                <p className="font-mono text-[11px] text-muted uppercase tracking-[0.08em]">Today</p>
-                <p className="font-mono text-xl sm:text-2xl text-fg">
+                <p className="text-xs text-muted">Today</p>
+                <p className="text-xl sm:text-2xl text-fg">
                   {doneTodayCount}<span className="text-faint">/{active.length}</span>
                 </p>
                 <p className="hidden sm:block text-xs text-muted">
@@ -658,11 +658,11 @@ export default function HabitsPage() {
             </div>
 
             <div className="bg-surface border border-line rounded-2xl p-3 sm:p-4 space-y-0.5 sm:space-y-1 min-w-0">
-              <p className="font-mono text-[11px] text-muted uppercase tracking-[0.08em]">
+              <p className="text-xs text-muted">
                 <span className="sm:hidden">Best streak</span>
                 <span className="hidden sm:inline">Longest active streak</span>
               </p>
-              <p className={`flex items-center gap-1.5 font-mono text-xl sm:text-2xl ${streakTone(bestCurrent?.s.current ?? 0)}`}>
+              <p className={`flex items-center gap-1.5 text-xl sm:text-2xl ${streakTone(bestCurrent?.s.current ?? 0)}`}>
                 <Flame size={18} aria-hidden="true" className={(bestCurrent?.s.current ?? 0) >= 7 ? "fill-current" : ""} />
                 {bestCurrent?.s.current ?? 0}
                 <span className="text-sm text-faint">{bestCurrent?.s.unit === "week" ? "weeks" : "days"}</span>
@@ -673,8 +673,8 @@ export default function HabitsPage() {
 
           <div className="max-sm:order-1 bg-surface border border-line rounded-2xl p-4 space-y-2">
             <div className="flex items-baseline justify-between">
-              <p className="font-mono text-[11px] text-muted uppercase tracking-[0.08em]">Badges</p>
-              <p className="font-mono text-xs text-muted">
+              <p className="text-xs text-muted">Badges</p>
+              <p className="text-xs text-muted">
                 {badgeList.filter((b) => b.earned).length}/{badgeList.length}
               </p>
             </div>
@@ -801,7 +801,7 @@ export default function HabitsPage() {
             <h2 id="habits-grid-heading" className="sr-only">Your habits</h2>
 
             <div className="sm:hidden">
-              <p className="px-4 pt-3 font-mono text-[11px] text-muted uppercase tracking-[0.08em]">
+              <p className="px-4 pt-3 text-xs text-muted">
                 {active.length} active · last 7 days
               </p>
               <ul className="divide-y divide-line">{active.map(renderMobileRow)}</ul>
@@ -816,10 +816,10 @@ export default function HabitsPage() {
                   style={{ gridTemplateColumns: gridCols }}
                 >
                   <span role="columnheader"><span className="sr-only">Today</span></span>
-                  <span role="columnheader" className="font-mono text-[11px] text-muted uppercase tracking-[0.08em]">
+                  <span role="columnheader" className="text-xs text-muted">
                     {active.length} active
                   </span>
-                  <span role="columnheader" className="font-mono text-[11px] text-muted uppercase tracking-[0.08em]">Streak</span>
+                  <span role="columnheader" className="text-xs text-muted">Streak</span>
                   {gridDays.map((day) => {
                     const d = new Date(day + "T00:00:00Z");
                     const isToday = day === today;
@@ -827,7 +827,7 @@ export default function HabitsPage() {
                       <span
                         role="columnheader"
                         key={day}
-                        className={`flex flex-col items-center font-mono text-[10px] leading-tight ${isToday ? "text-accent font-semibold" : "text-faint"}`}
+                        className={`flex flex-col items-center text-[10px] leading-tight ${isToday ? "text-accent font-semibold" : "text-faint"}`}
                         aria-label={formatLogDate(day)}
                       >
                         <span>{WEEKDAY[d.getUTCDay()]}</span>
@@ -835,7 +835,7 @@ export default function HabitsPage() {
                       </span>
                     );
                   })}
-                  <span role="columnheader" className="font-mono text-[11px] text-muted text-right">30d</span>
+                  <span role="columnheader" className="text-[11px] text-muted text-right">30d</span>
                   <span role="columnheader"><span className="sr-only">Options</span></span>
                 </div>
                 <ul role="rowgroup">{active.map(renderRow)}</ul>

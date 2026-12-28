@@ -304,7 +304,7 @@ function NotesView() {
                       {selectedId === note.id && <span className="absolute left-0 inset-y-0 w-[3px] bg-accent" aria-hidden="true" />}
                       <span className="flex items-baseline justify-between gap-3">
                         <span className="font-medium text-fg text-sm truncate">{note.title}</span>
-                        <span className="font-mono text-[11px] text-faint shrink-0">
+                        <span className="text-[11px] text-faint shrink-0">
                           {note.createdAt ? formatDate(note.createdAt) : ""}
                         </span>
                       </span>
@@ -447,7 +447,7 @@ function NotesView() {
                         <h2 className="text-lg sm:text-xl font-semibold tracking-tight text-fg leading-snug break-words">
                           {selectedNote.title}
                         </h2>
-                        <p className="font-mono text-[11px] text-faint mt-1">
+                        <p className="text-[11px] text-faint mt-1">
                           {selectedNote.createdAt ? formatDate(selectedNote.createdAt) : ""}
                           {selectedNote.type && selectedNote.type !== "NOTE" && (
                             <span className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-accent-soft text-accent-strong">

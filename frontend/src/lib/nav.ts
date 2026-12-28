@@ -32,12 +32,15 @@ export interface NavItem {
   also?: string[];
   /** One line for the welcome walkthrough and the Settings module list. */
   description?: string;
+  /** Its name among the tabs of its section, where that differs. */
+  tab?: string;
 }
 
 export const homeItem: NavItem = { href: "/", label: "Home", icon: LayoutDashboard };
 
 /** The Money section: everyday pages only. Set-up pages live under Settings (setupItems). */
 export const moneyItems: NavItem[] = [
+  { href: "/money", label: "Money", icon: Wallet, tab: "Overview" },
   { href: "/months", label: "Transactions", icon: ArrowLeftRight, also: ["/search"] },
   { href: "/reports", label: "Reports", icon: BarChart2 },
   {
@@ -64,6 +67,17 @@ export const plannerItems: NavItem[] = [
   { href: "/planner/training", label: "Training", icon: Dumbbell, module: "planner" },
   { href: "/planner/areas", label: "Areas and projects", icon: Layers, module: "planner" },
 ];
+
+/** The side menu: what is looked at every day first, the rest below it. Money stands for its own pages. */
+const all = [...plannerItems, ...moneyItems, ...lifeItems];
+const pick = (...hrefs: string[]) => hrefs.map((href) => all.find((i) => i.href === href)!);
+export const sideItems: NavItem[] = [
+  homeItem,
+  ...pick("/planner/today", "/planner/plan", "/planner/training", "/goals"),
+  { ...pick("/money")[0], also: ["/months", "/reports", "/search"] },
+  ...pick("/investments"),
+];
+export const moreItems: NavItem[] = pick("/habits", "/fitness", "/planner/areas", "/notes", "/review");
 
 /** Things set up once and rarely changed, reached from Settings. */
 export const setupItems: NavItem[] = [

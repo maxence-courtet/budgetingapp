@@ -158,7 +158,7 @@ function DefinitionForm({
             value={form.amount}
             onChange={(e) => setForm({ ...form, amount: e.target.value })}
             placeholder="0.00"
-            className={`${inputCls} font-mono`}
+            className={`${inputCls}`}
             required
           />
         </div>
@@ -539,21 +539,21 @@ export default function BudgetDetailPage({
       <section aria-label="Monthly totals" className="bg-surface rounded-2xl border border-line p-4 sm:p-5">
         <div className="grid grid-cols-3 gap-3 sm:gap-6">
           <div className="min-w-0">
-            <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">Income</p>
-            <p className="mt-1 font-mono text-[17px] sm:text-2xl font-semibold text-pos tabular-nums truncate">
+            <p className="text-xs text-muted">Income</p>
+            <p className="mt-1 text-[17px] sm:text-2xl font-semibold text-pos tabular-nums truncate">
               {fmtWhole(income)}
             </p>
           </div>
           <div className="min-w-0">
-            <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">Spending</p>
-            <p className="mt-1 font-mono text-[17px] sm:text-2xl font-semibold text-fg tabular-nums truncate">
+            <p className="text-xs text-muted">Spending</p>
+            <p className="mt-1 text-[17px] sm:text-2xl font-semibold text-fg tabular-nums truncate">
               {fmtWhole(spending)}
             </p>
           </div>
           <div className="min-w-0">
-            <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">Net</p>
+            <p className="text-xs text-muted">Net</p>
             <p
-              className={`mt-1 font-mono text-[17px] sm:text-2xl font-semibold tabular-nums truncate ${
+              className={`mt-1 text-[17px] sm:text-2xl font-semibold tabular-nums truncate ${
                 net >= 0 ? "text-pos" : "text-neg"
               }`}
             >
@@ -570,7 +570,7 @@ export default function BudgetDetailPage({
 
       {/* Where the planned spending goes */}
       <section aria-labelledby="plan-ring-heading" className="bg-surface rounded-2xl border border-line p-4 sm:p-5">
-        <h2 id="plan-ring-heading" className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted mb-4">
+        <h2 id="plan-ring-heading" className="text-xs text-muted mb-4">
           Where the plan sends your money
         </h2>
         <SpendingRing
@@ -631,10 +631,10 @@ export default function BudgetDetailPage({
           return (
             <div key={type} className="bg-surface rounded-2xl border border-line overflow-hidden">
               <div className="flex items-baseline justify-between px-4 py-2.5 bg-surface-2 border-b border-line">
-                <h3 className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+                <h3 className="text-xs text-muted">
                   {title} · {defs.length}
                 </h3>
-                <span className="font-mono text-xs text-muted tabular-nums">{fmt(total)}</span>
+                <span className="text-xs text-muted tabular-nums">{fmt(total)}</span>
               </div>
               <ul role="list" className="divide-y divide-line">
                 {defs.map((d) => {
@@ -671,7 +671,7 @@ export default function BudgetDetailPage({
                       ) : (
                         <>
                           <span
-                            className={`font-mono text-[15px] font-semibold tabular-nums whitespace-nowrap ${
+                            className={`text-[15px] font-semibold tabular-nums whitespace-nowrap ${
                               d.type === "INCOME" ? "text-gain" : d.type === "SPENDING" ? "text-loss" : "text-muted"
                             }`}
                           >
@@ -727,21 +727,21 @@ export default function BudgetDetailPage({
               {accountRows.map((a) => (
                 <tr key={a.id} className="border-b border-line last:border-0">
                   <td data-primary data-label="" className="px-4 py-3 font-medium text-fg">{a.name}</td>
-                  <td data-label="Income" className="px-4 py-3 text-right font-mono text-pos">
+                  <td data-label="Income" className="px-4 py-3 text-right text-pos">
                     {a.income > 0 ? fmt(a.income) : ""}
                   </td>
-                  <td data-label="Spending" className="px-4 py-3 text-right font-mono text-neg">
+                  <td data-label="Spending" className="px-4 py-3 text-right text-neg">
                     {a.spending > 0 ? fmt(a.spending) : ""}
                   </td>
-                  <td data-label="Transfers in" className="px-4 py-3 text-right font-mono text-muted">
+                  <td data-label="Transfers in" className="px-4 py-3 text-right text-muted">
                     {a.transferIn > 0 ? fmt(a.transferIn) : ""}
                   </td>
-                  <td data-label="Transfers out" className="px-4 py-3 text-right font-mono text-muted">
+                  <td data-label="Transfers out" className="px-4 py-3 text-right text-muted">
                     {a.transferOut > 0 ? fmt(a.transferOut) : ""}
                   </td>
                   <td
                     data-label="Net"
-                    className={`px-4 py-3 text-right font-mono font-medium ${a.net >= 0 ? "text-pos" : "text-neg"}`}
+                    className={`px-4 py-3 text-right font-medium ${a.net >= 0 ? "text-pos" : "text-neg"}`}
                   >
                     {a.net >= 0 ? "+" : "-"}
                     {fmt(a.net)}

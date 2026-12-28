@@ -57,16 +57,16 @@ function AccountCard({ account: a, onChange }: { account: InvestmentAccount; onC
             </p>
           )}
         </div>
-        <p className="font-mono text-lg font-semibold text-fg shrink-0">{signed(a.total)}</p>
+        <p className="text-lg font-semibold text-fg shrink-0">{signed(a.total)}</p>
       </div>
       <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
         <div className="rounded-xl bg-surface-2 px-3 py-2">
           <dt className="text-xs text-muted">Investments</dt>
-          <dd className="font-mono text-fg">{signed(a.holdingsValue)}</dd>
+          <dd className="text-fg">{signed(a.holdingsValue)}</dd>
         </div>
         <div className="rounded-xl bg-surface-2 px-3 py-2">
           <dt className="text-xs text-muted">Cash</dt>
-          <dd className={`font-mono ${a.cash < 0 ? "text-neg" : "text-fg"}`}>{signed(a.cash)}</dd>
+          <dd className={`${a.cash < 0 ? "text-neg" : "text-fg"}`}>{signed(a.cash)}</dd>
         </div>
       </dl>
       {a.holdings.length > 0 && (

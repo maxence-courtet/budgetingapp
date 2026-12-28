@@ -44,6 +44,26 @@ const tx = [
 ];
 for (const [type, ago, amount, description, cat, accts] of tx)
   await post("/transactions", { type, date: d(ago), amount, description, status: "PAID", categoryId: cats[cat], monthId: month.id, ...accts });
+// Eleven earlier months, a little different each time, and a budget that this month's dining out goes over.
+const budget = await post("/budgets", { name: "Usual month" });
+for (const [cat, amount] of [["Rent", 1650], ["Groceries", 420], ["Dining Out", 90], ["Transport", 120]])
+  await post(`/budgets/${budget.id}/definitions`, { type: "SPENDING", amount, categoryId: cats[cat], fromAccountId: checking.id });
+await fetch(`${API}/months/${month.id}`, { method: "PUT", headers: H, body: JSON.stringify({ budgetTemplateId: budget.id }) });
+const past = [];
+for (let ago = 1; ago <= 11; ago++) {
+  const first = new Date(Date.UTC(today.getFullYear(), today.getMonth() - ago, 1));
+  const on = (day) => new Date(first.getTime() + (day - 1) * 864e5).toISOString().slice(0, 10);
+  const vary = (base, by) => Math.round(base + by * Math.sin(ago * 2.4));
+  for (const [type, day, amount, description, cat, accts] of [
+    ["INCOME", 25, 5200, "Salary", "Salary", { toAccountId: checking.id }],
+    ["SPENDING", 1, 1650, "Rent", "Rent", { fromAccountId: checking.id }],
+    ["SPENDING", 12, vary(390, 70), "Groceries", "Groceries", { fromAccountId: checking.id }],
+    ["SPENDING", 18, vary(120, 80), "Dinners out", "Dining Out", { fromAccountId: checking.id }],
+    ["SPENDING", 5, 89, "Monthly transit pass", "Transport", { fromAccountId: checking.id }],
+    ["TRANSFER", 26, 800, "Monthly savings", "Savings Transfer", { fromAccountId: checking.id, toAccountId: savings.id }],
+  ]) past.push({ type, date: on(day), amount, description, status: "PAID", categoryId: cats[cat], ...accts });
+}
+await post("/transactions/import", { transactions: past });
 // Two made-up investment accounts, each with a statement and its trades.
 for (const { name, statement, trades } of sampleInvestments()) {
   const account = await post("/accounts", { name, type: "investment" });

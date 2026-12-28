@@ -134,7 +134,7 @@ export function YourData() {
               you want a copy.
             </p>
             <label className="block text-sm text-fg-2">
-              Type <span className="font-mono font-semibold">DELETE</span> to confirm
+              Type <span className="font-semibold">DELETE</span> to confirm
               <input
                 value={confirmText}
                 onChange={(e) => setConfirmText(e.target.value)}

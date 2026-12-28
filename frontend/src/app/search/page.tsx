@@ -346,11 +346,11 @@ function SearchPage() {
       ) : searched ? (
         <section aria-labelledby="results-heading">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1 mb-2">
-            <h2 id="results-heading" className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+            <h2 id="results-heading" className="text-xs text-muted">
               {results.length} result{results.length !== 1 ? "s" : ""}
             </h2>
             {results.length > 0 && (
-              <p className="text-xs font-mono text-muted">
+              <p className="text-xs text-muted">
                 {income > 0 && <span className="text-pos">in +{fmt(income)}</span>}
                 {income > 0 && spending > 0 && <span className="mx-1.5 text-faint">·</span>}
                 {spending > 0 && <span>out −{fmt(spending)}</span>}

@@ -15,6 +15,8 @@ import { Tax } from "@/components/investments/Tax";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { LoadFailed } from "@/components/ui/LoadFailed";
 import { LoadingState } from "@/components/ui/LoadingState";
+import { ROW_BUTTON } from "@/components/ui/Card";
+import { Tabs } from "@/components/ui/Tabs";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { getInvestments } from "@/lib/api";
 import type { Dashboard } from "@/lib/investments";
@@ -81,11 +83,11 @@ function Investments() {
         action={
           <>
             {started && (
-              <button type="button" onClick={() => load(true)} disabled={refreshing} className="flex items-center gap-1.5 h-9 px-3 text-sm font-medium text-muted rounded-xl hover:text-fg hover:bg-surface-2 disabled:opacity-50">
+              <button type="button" onClick={() => load(true)} disabled={refreshing} className="flex items-center gap-1.5 h-10 px-3 text-sm font-medium text-muted rounded-xl hover:text-fg hover:bg-surface-2 disabled:opacity-50">
                 <RefreshCw size={15} className={refreshing ? "animate-spin" : ""} aria-hidden="true" /> {refreshing ? "Refreshing…" : "Refresh prices"}
               </button>
             )}
-            <Link href="/investments/trades" className="flex items-center gap-1.5 px-4 py-2 text-sm font-medium bg-accent text-accent-ink rounded-xl hover:bg-accent-hover transition-colors">
+            <Link href="/investments/trades" className={`${ROW_BUTTON} flex items-center gap-1.5`}>
               <ListOrdered size={16} aria-hidden="true" /> Trades
             </Link>
           </>
@@ -96,19 +98,14 @@ function Investments() {
         <InvestmentAccounts accounts={data.accounts} onChange={() => load()} />
       ) : (
         <>
-          <div className="mb-8 flex flex-wrap items-center gap-x-6 gap-y-3">
-            <nav aria-label="Investments" className="flex gap-5 text-sm overflow-x-auto [scrollbar-width:none]">
-              {VIEWS.map((v) => (
-                <Link key={v.id} href={address({ view: v.id })} scroll={false} aria-current={v.id === view ? "page" : undefined} className={`shrink-0 py-1 border-b-2 ${v.id === view ? "border-fg text-fg font-medium" : "border-transparent text-muted hover:text-fg"}`}>{v.label}</Link>
+          <Tabs label="Investments" items={VIEWS.map((v) => ({ href: address({ view: v.id }), label: v.label, current: v.id === view }))} />
+          {data.accounts.length > 1 && view !== "target" && (
+            <div role="group" aria-label="Account" className="mb-5 -ml-1 flex flex-wrap gap-0.5">
+              {[{ id: "all", name: "All accounts" }, ...data.accounts].map((a) => (
+                <button key={a.id} type="button" aria-pressed={a.id === account} onClick={() => router.replace(address({ account: a.id }), { scroll: false })} className={`h-9 px-3 rounded-lg text-sm ${a.id === account ? "bg-surface-2 font-semibold text-fg" : "text-muted hover:bg-surface-2 hover:text-fg"}`}>{a.name}</button>
               ))}
-            </nav>
-            {data.accounts.length > 1 && view !== "target" && (
-              <select aria-label="Account" value={account} onChange={(e) => router.replace(address({ account: e.target.value }), { scroll: false })} className="sm:ml-auto h-9 max-w-full rounded-lg border border-line-strong bg-surface px-2 text-sm">
-                <option value="all">All accounts</option>
-                {data.accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-              </select>
-            )}
-          </div>
+            </div>
+          )}
           {view === "overview" && <Overview data={data} account={account} onChange={() => load()} />}
           {view === "holdings" && <Holdings data={data} account={account} />}
           {view === "analysis" && <Analysis data={data} account={account} />}

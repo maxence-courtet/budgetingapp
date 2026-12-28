@@ -30,7 +30,7 @@ const STEPS: Step[] = [
   {
     target: "money",
     title: "Your money",
-    text: "Every month and its transactions. Tap a transaction to edit it, or search them all.",
+    text: "What you spent this month, what is left of your budget, and every transaction.",
   },
   {
     target: "reports",
@@ -259,7 +259,7 @@ export function SpotlightTour() {
         aria-live="polite"
       >
         <div className="flex items-start justify-between gap-3">
-          <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+          <p className="text-xs text-muted">
             {index + 1} of {steps.length}
           </p>
           <button

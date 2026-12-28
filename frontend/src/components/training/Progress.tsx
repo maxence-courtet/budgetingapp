@@ -16,8 +16,8 @@ export function Progress({ plan }: { plan: Plan }) {
   const { modules } = usePreferences();
   const logged = plan.sessions.filter((s) => isLogged(s) || s.done).reverse();
   return (
-    <div className="space-y-10">
-      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
+    <div className="space-y-4">
+      <div className="grid gap-4 items-start lg:grid-cols-2">
         <Weekly plan={plan} />
         <Strength plan={plan} />
         {modules.includes("fitness") && <BodyWeight plan={plan} />}
@@ -45,8 +45,8 @@ function Weekly({ plan }: { plan: Plan }) {
             <g key={i} tabIndex={0} aria-label={text} className="group outline-none">
               <title>{text}</title>
               <rect x={x(i) - step / 2} y={0} width={step} height={y(0)} fill="transparent" />
-              <Bar x={x(i)} width={wide} top={y(p)} base={y(0)} fill="var(--line-strong)" className="group-hover:opacity-75 group-focus-visible:opacity-75" />
-              <Bar x={x(i)} width={wide * 0.6} top={y(v.logged[i])} base={y(0)} fill="var(--accent)" />
+              <Bar x={x(i)} width={wide} top={y(p)} base={y(0)} fill="var(--plan)" className="group-hover:opacity-75 group-focus-visible:opacity-75" />
+              <Bar x={x(i)} width={wide * 0.6} top={y(v.logged[i])} base={y(0)} fill="var(--chart-1)" />
             </g>
           );
         })}
@@ -108,12 +108,12 @@ function Line({ plan, points, label, empty }: { plan: Plan; points: { at: number
     <Plot weeks={plan.weeks} low={low} high={high} label={label}>
       {({ x, y }) => (
         <>
-          <polyline points={points.map((p) => `${x(p.at)},${y(p.value)}`).join(" ")} fill="none" stroke="var(--accent)" strokeWidth={2} strokeLinejoin="round" />
+          <polyline points={points.map((p) => `${x(p.at)},${y(p.value)}`).join(" ")} fill="none" stroke="var(--chart-1)" strokeWidth={2} strokeLinejoin="round" />
           {points.map((p, i) => (
             <g key={i} tabIndex={0} aria-label={p.text} className="group outline-none">
               <title>{p.text}</title>
               <circle cx={x(p.at)} cy={y(p.value)} r={12} fill="transparent" />
-              <circle cx={x(p.at)} cy={y(p.value)} r={5} fill="var(--accent)" stroke="var(--bg)" strokeWidth={2} className="group-hover:stroke-[var(--fg)] group-focus-visible:stroke-[var(--fg)]" />
+              <circle cx={x(p.at)} cy={y(p.value)} r={5} fill="var(--chart-1)" stroke="var(--bg)" strokeWidth={2} className="group-hover:stroke-[var(--fg)] group-focus-visible:stroke-[var(--fg)]" />
               {i === points.length - 1 && <text x={x(p.at)} y={y(p.value) - 12} textAnchor="middle" fill="var(--fg)" fontSize={12} fontWeight={600}>{round(p.value)}</text>}
             </g>
           ))}

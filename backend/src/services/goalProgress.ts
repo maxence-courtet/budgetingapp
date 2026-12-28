@@ -20,17 +20,19 @@ export function goalProgress(g: Omit<Measured, "id">, tasksDone: number, tasksTo
   return tasksTotal ? tasksDone / tasksTotal : null;
 }
 
-/** Adds tasksDone, tasksTotal and progress to goals of this user. */
+/** Adds tasksDone, tasksTotal, tasksDue (planned for a day before today) and progress to goals of this user. */
 export async function withProgress<G extends Measured>(userId: string, goals: G[]) {
-  const counts = await prisma.task.groupBy({
-    by: ["goalId"],
-    where: { userId, goalId: { in: goals.map((g) => g.id) } },
-    _count: { _all: true, completedAt: true },
-  });
+  const where = { userId, goalId: { in: goals.map((g) => g.id) } };
+  const today = new Date(new Date().toISOString().slice(0, 10));
+  const [counts, due] = await Promise.all([
+    prisma.task.groupBy({ by: ["goalId"], where, _count: { _all: true, completedAt: true } }),
+    prisma.task.groupBy({ by: ["goalId"], where: { ...where, date: { lt: today } }, _count: { _all: true } }),
+  ]);
+  const dueByGoal = new Map(due.map((c) => [c.goalId, c._count._all]));
   const byGoal = new Map(counts.map((c) => [c.goalId, c._count]));
   return goals.map((g) => {
     const tasksDone = byGoal.get(g.id)?.completedAt ?? 0;
     const tasksTotal = byGoal.get(g.id)?._all ?? 0;
-    return { ...g, tasksDone, tasksTotal, progress: goalProgress(g, tasksDone, tasksTotal) };
+    return { ...g, tasksDone, tasksTotal, tasksDue: dueByGoal.get(g.id) ?? 0, progress: goalProgress(g, tasksDone, tasksTotal) };
   });
 }

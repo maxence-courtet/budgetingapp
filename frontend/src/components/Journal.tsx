@@ -202,7 +202,7 @@ export function Journal() {
             </div>
             <div className="grid grid-cols-7 gap-1" role="grid" aria-label={monthLabel}>
               {WEEKDAYS.map((d) => (
-                <span key={d} role="columnheader" className="text-center font-mono text-[10px] text-faint uppercase pb-1">{d.slice(0, 2)}</span>
+                <span key={d} role="columnheader" className="text-center text-[10px] text-faint uppercase pb-1">{d.slice(0, 2)}</span>
               ))}
               {cells.map((day, i) =>
                 day ? (
@@ -214,7 +214,7 @@ export function Journal() {
                     disabled={day > today}
                     aria-selected={day === selected}
                     aria-label={`${longDate(day)}${byDay.has(day) ? ", has entry" : ""}`}
-                    className={`relative h-9 rounded-lg text-sm font-mono transition-colors disabled:text-faint disabled:opacity-40 ${
+                    className={`relative h-9 rounded-lg text-sm transition-colors disabled:text-faint disabled:opacity-40 ${
                       day === selected
                         ? "bg-accent text-accent-ink"
                         : byDay.has(day)
@@ -238,15 +238,15 @@ export function Journal() {
 
           <section aria-label="Journal stats" className="grid grid-cols-2 gap-3">
             <div className="bg-surface border border-line rounded-2xl p-3 sm:p-4">
-              <p className="font-mono text-[11px] text-muted uppercase tracking-[0.08em]">Streak</p>
-              <p className={`flex items-center gap-1 font-mono text-xl sm:text-2xl ${streak >= 7 ? "text-accent" : "text-fg"}`}>
+              <p className="text-xs text-muted">Streak</p>
+              <p className={`flex items-center gap-1 text-xl sm:text-2xl ${streak >= 7 ? "text-accent" : "text-fg"}`}>
                 <Flame size={18} aria-hidden="true" className={streak >= 7 ? "fill-current" : ""} />
                 {streak}<span className="text-sm text-faint">d</span>
               </p>
             </div>
             <div className="bg-surface border border-line rounded-2xl p-3 sm:p-4">
-              <p className="font-mono text-[11px] text-muted uppercase tracking-[0.08em]">This month</p>
-              <p className="font-mono text-xl sm:text-2xl text-fg">{monthCount}<span className="text-sm text-faint"> entries</span></p>
+              <p className="text-xs text-muted">This month</p>
+              <p className="text-xl sm:text-2xl text-fg">{monthCount}<span className="text-sm text-faint"> entries</span></p>
             </div>
           </section>
         </aside>
@@ -256,7 +256,7 @@ export function Journal() {
             <h2 id="entry-heading" className="text-base sm:text-lg font-semibold tracking-tight text-fg">
               {selected === today ? "Today · " : ""}{longDate(selected)}
             </h2>
-            <span className="font-mono text-xs text-muted" role="status">
+            <span className="text-xs text-muted" role="status">
               {status === "saving" ? "Saving…" : status === "saved" ? "Saved" : status === "removed" ? "Entry removed" : current ? `Last edited ${new Date((current as any).updatedAt ?? current.createdAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}` : ""}
             </span>
           </div>

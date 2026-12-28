@@ -19,8 +19,8 @@ export function IncomeAndFees({ data, account }: PartProps) {
   const flows = inAccount(data.flows, account);
 
   return (
-    <div className="space-y-10">
-      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
+    <div className="space-y-4">
+      <div className="grid gap-4 items-start lg:grid-cols-2">
         <Section title="Income per year" side={`${exact(sum(income, (r) => r.net))} in total, after tax`}>
           {income.length ? <YearBars {...byYear(income, (r) => r.kind, (r) => r.net)} label="Income per year" /> : <p className="pt-3 text-sm text-muted">No income yet. Dividends recorded as income into an investment account show here.</p>}
         </Section>
@@ -41,7 +41,7 @@ export function IncomeAndFees({ data, account }: PartProps) {
           <p className="mt-2 text-xs text-muted">What each holding paid per unit in the 12 months to {longDay(data.lastDay)}, for the units you hold today. Payouts change.</p>
         </Section>
       )}
-      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
+      <div className="grid gap-4 items-start lg:grid-cols-2">
         {payments.length > 0 && (
           <Section title="Payments received" side={`Amounts in ${data.currency}`}>
             <Table head={["Date", <span key="from" className="block text-left">From</span>, "Before tax", "Tax", "After tax"]}>
@@ -53,7 +53,7 @@ export function IncomeAndFees({ data, account }: PartProps) {
           </Section>
         )}
         {(kinds.length > 0 || flows.length > 0) && (
-          <div className="space-y-10">
+          <div className="space-y-4">
             {kinds.length > 0 && (
               <Section title="Fees by kind">
                 <Table head={["", "Charges", data.currency]}>{kinds.map((k) => <tr key={k.name}><th scope="row">{k.name}</th><td>{k.count}</td><td>{cell(k.amount)}</td></tr>)}</Table>

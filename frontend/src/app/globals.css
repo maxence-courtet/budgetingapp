@@ -7,24 +7,29 @@
  */
 :root {
   color-scheme: light;
-  --bg: #fafaf8;
-  --side: #f4f4f1;
+  --bg: #ffffff;
+  --side: #f7f8f9;
   --surface: #ffffff;
-  --surface-2: #f1f1ee;
-  --line: #e6e6e1;
-  --line-strong: #d0d0ca;
-  --fg: #0b0b0c;
-  --fg-2: #3f3f46;
-  --muted: #5e5e66;
-  --faint: #6b6b73;
-  --accent: #6d4ae8;
+  --surface-2: #eff1f3;
+  --line: #e2e5e8;
+  --line-strong: #cdd2d7;
+  --fg: #17191c;
+  --fg-2: #3a4046;
+  --muted: #5f666e;
+  --faint: #666d75;
+  --accent: #17191c;
   --accent-ink: #ffffff;
-  --neg: #b4410e;
+  --neg: #c0301f;
   /* Transaction amounts: money in (green) and money out (red), 4.5:1 or more on the surfaces. */
   --gain: #15803d;
-  --loss: #b91c1c;
+  --loss: #c0301f;
+  /* Bars: what is there, what is late or over, and the empty track. Blue (chart-1) is for graphs only. */
+  --bar: #3a4046;
+  --bar-late: #c94b32;
+  --track: #e6e9ec;
+  --plan: #d8e0ea;
   /* Chart series, in this order (adjacent colours stay apart for colour-blind readers). */
-  --chart-1: #257de0;
+  --chart-1: #1f6fd6;
   --chart-2: #f47230;
   --chart-3: #00b894;
   --chart-4: #f2a600;
@@ -36,21 +41,25 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
   --accent-strong: var(--accent);
-  --bg: #0a0a0b;
-  --side: #0a0a0b;
-  --surface: #111113;
-  --surface-2: #1c1c20;
-  --line: #222227;
-  --line-strong: #34343b;
+  --bg: #111315;
+  --side: #0c0e0f;
+  --surface: #111315;
+  --surface-2: #1f2326;
+  --line: #272b2f;
+  --line-strong: #3b4147;
   --fg: #ededef;
   --fg-2: #c9c9cf;
   --muted: #9a9aa3;
   --faint: #8b8b94;
-  --accent: #a78bfa;
+  --accent: #f2f2f2;
   --accent-ink: #0a0a0b;
-  --neg: #ff9a62;
+  --neg: #f87171;
   --gain: #4ade80;
   --loss: #f87171;
+  --bar: #b9bfc6;
+  --bar-late: #e5694f;
+  --track: #2a2f33;
+  --plan: #2f3a47;
   --chart-1: #338ced;
   --chart-2: #e76624;
   --chart-3: #00a888;
@@ -67,7 +76,7 @@
 :root[data-accent="ion"] { --accent: #3d5bf5; }
 :root[data-accent="ember"] { --accent: #c2410c; }
 :root[data-accent="violet"] { --accent: #6d4ae8; }
-:root[data-accent="mono"] { --accent: #111113; }
+:root[data-accent="mono"] { --accent: #17191c; }
 :root[data-theme="dark"][data-accent="lime"] { --accent: #c6f432; }
 :root[data-theme="dark"][data-accent="ion"] { --accent: #6e8bff; }
 :root[data-theme="dark"][data-accent="ember"] { --accent: #ff6a2b; }
@@ -79,8 +88,10 @@
   --accent-soft: color-mix(in oklab, var(--accent) 14%, var(--surface));
   /* accent as text on the soft tint (badges): a darker step in light mode keeps 4.5:1 for every preset */
   --accent-strong: color-mix(in oklab, var(--accent) 72%, #000);
-  --pos: var(--accent);
+  --pos: var(--gain);
 }
+/* Black mixes to a heavy grey, so its tint is the usual quiet one. */
+:root[data-accent="mono"] { --accent-soft: var(--surface-2); }
 
 /*
  * Honey in light mode: the brand gold is 1.85:1 on white, fine for fills (buttons, badges, toggles) but
@@ -90,7 +101,6 @@
 :root[data-theme="light"][data-accent="honey"] {
   --accent-text: #8a5a00;
   --accent-strong: var(--accent-text);
-  --pos: var(--accent-text);
 }
 :root[data-theme="light"][data-accent="honey"] :is(.text-accent, .hover\:text-accent:hover, .group:hover .group-hover\:text-accent) {
   color: var(--accent-text);
@@ -124,6 +134,15 @@
   --color-neg: var(--neg);
   --color-gain: var(--gain);
   --color-loss: var(--loss);
+  --color-bar: var(--bar);
+  --color-bar-late: var(--bar-late);
+  --color-track: var(--track);
+  --color-plan: var(--plan);
+
+  /* One corner size for buttons and fields, one for cards. */
+  --radius-lg: 7px;
+  --radius-xl: 7px;
+  --radius-2xl: 8px;
 }
 
 /* Light mode: darker steps where Tailwind's default fails 4.5:1 (white text on green-600, yellow/orange/amber text on white). */
@@ -308,10 +327,7 @@ textarea:focus-visible {
     content: attr(data-label);
     flex-shrink: 0;
     text-align: left;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
+    font-size: 13px;
     color: var(--muted);
   }
   table.stack-sm td[data-primary] {

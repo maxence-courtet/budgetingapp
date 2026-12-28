@@ -11,8 +11,8 @@ export const TYPE_COLORS: Record<TransactionType, string> = {
 };
 
 export const STATUS_COLORS: Record<TransactionStatus, string> = {
-  PLANNED: "bg-surface-2 text-fg-2",
-  PAID: "bg-accent-soft text-accent-strong",
+  PLANNED: "bg-surface-2 text-fg",
+  PAID: "text-muted",
   PENDING: "bg-yellow-100 text-yellow-800",
   SKIPPED: "bg-surface-2 text-faint line-through",
 };

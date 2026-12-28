@@ -25,8 +25,12 @@ export interface PlannerGoal {
   targetValue: number | null;
   currentValue: number | null;
   unit: string | null;
+  startValue: number | null;
+  createdAt: string;
   tasksDone: number;
   tasksTotal: number;
+  /** Tasks planned for a day before today, done or not. */
+  tasksDue: number;
   /** 0 to 1, or null when there is no target and no task yet. */
   progress: number | null;
 }

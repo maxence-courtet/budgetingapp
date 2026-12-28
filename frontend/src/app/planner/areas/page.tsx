@@ -65,7 +65,7 @@ export default function AreasPage() {
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-[26px] font-semibold tracking-tight text-fg mr-auto">Areas and projects</h1>
+        <h1 className="text-[21px] font-[650] tracking-[-0.02em] text-fg mr-auto">Areas and projects</h1>
         <button type="button" onClick={() => setEditing({ kind: "area", item: {} })} className={`${SECONDARY} flex items-center gap-1.5`}><Plus size={16} aria-hidden="true" /> Area</button>
         <button type="button" onClick={() => setEditing({ kind: "project", item: {} })} className={`${SECONDARY} flex items-center gap-1.5`}><Plus size={16} aria-hidden="true" /> Project</button>
       </div>
@@ -74,7 +74,7 @@ export default function AreasPage() {
         <Editor key={`${editing.kind}-${editing.item.id ?? "new"}`} editing={editing} areas={areas} run={run} onClose={() => setEditing(null)} />
       )}
       {!groups.length && <p className="text-sm text-muted">Start with the parts of your life you want to look after, such as health, money or work.</p>}
-      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
+      <div className="grid gap-4 items-start lg:grid-cols-2">
         {groups.map((area) => {
           const mine = (x: { areaId: string | null }) => (area ? x.areaId === area.id : unsorted(x));
           const order = (s: ProjectStatus) => PROJECT_STATUSES.findIndex((x) => x.id === s);

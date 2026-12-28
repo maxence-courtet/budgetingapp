@@ -1,24 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { getAllHabitLogs, getHabits, logHabit } from "@/lib/api";
+import { Plus } from "lucide-react";
 import { localISO, plural } from "@/lib/date";
-import { addDays, doneDatesByHabit } from "@/lib/habitStats";
-import { goalFigure, goalPercent } from "@/lib/goals";
-import { goalColour, isInbox, showDay, Task } from "@/lib/planner";
+import { addDays } from "@/lib/habitStats";
+import { isInbox, showDay, Task } from "@/lib/planner";
 import { readTask } from "@/lib/taskText";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { LoadFailed } from "@/components/ui/LoadFailed";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { usePreferences } from "@/components/PreferencesProvider";
-import { Section } from "@/components/planner/Section";
+import { Card, CardNote } from "@/components/ui/Card";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { HabitsCard } from "@/components/HabitsCard";
 import { TaskRow } from "@/components/planner/TaskRow";
-import { FIELD, PRIMARY } from "@/components/planner/TaskEditor";
-import { WeeksChart } from "@/components/planner/WeeksChart";
 import { Tick } from "@/components/planner/Tick";
 import { useSessions } from "@/components/training/useSessions";
-import { failure, usePlanner } from "@/components/planner/usePlanner";
+import { usePlanner } from "@/components/planner/usePlanner";
 
 /** What needs doing, in the order it needs doing. A task finished just now stays where it was. */
 function groups(tasks: Task[], today: string) {
@@ -34,7 +33,7 @@ function groups(tasks: Task[], today: string) {
 
 export default function TodayPage() {
   const planner = usePlanner();
-  const { tasks, current, goals, loading, failed, retry, error, setError, save } = planner;
+  const { tasks, current, loading, failed, retry, error, setError, save } = planner;
   const { modules } = usePreferences();
   const [text, setText] = useState("");
   // null = not touched: the day comes from the words, if they end in one.
@@ -61,150 +60,64 @@ export default function TodayPage() {
     }
   }
 
+  const lists = groups(current, today);
+  const now = lists.filter((g) => g.title !== "Next 7 days").flatMap((g) => g.list);
+  const next = lists.find((g) => g.title === "Next 7 days")?.list ?? [];
+  const left = now.filter((t) => !t.completedAt).length + training.sessions.filter((s) => !s.done).length;
+
   return (
-    <div className="space-y-8">
-      <h1 className="text-[26px] font-semibold tracking-tight text-fg">{showDay(today, { weekday: "long", day: "numeric", month: "long" })}</h1>
+    <div className="space-y-4">
+      <PageHeader
+        title="Today"
+        note={<>{showDay(today, { weekday: "long", day: "numeric", month: "long" })}{doneToday > 0 && <>, <Link href="/planner/plan?view=done" className="underline underline-offset-4 hover:text-fg">{doneToday} done</Link></>}</>}
+      />
       {error && <ErrorBanner message={error} onDismiss={() => setError("")} />}
 
-      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
-        <div className="space-y-6 min-w-0">
-          {training.sessions.length > 0 && (
-            <Section title="Training" side={<Link href="/planner/training" className="underline underline-offset-4 hover:text-fg">This week</Link>}>
-              <ul>
-                {training.sessions.map((s) => (
-                  <li key={s.id} className="flex items-start gap-3 py-2.5 border-b border-line text-sm">
-                    <span className="pt-0.5"><Tick done={s.done} name={s.name} onToggle={(done) => training.toggle(s, done)} /></span>
-                    <Link href={`/planner/training?plan=${s.planId}&session=${s.id}`} className="flex-1 min-w-0 flex items-baseline justify-between gap-4 hover:underline underline-offset-4">
-                      <span className={s.done ? "line-through text-faint" : "text-fg"}>{s.name}</span>
-                      <span className="text-muted">{s.summary}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </Section>
+      <Card>
+        <form onSubmit={add} className="flex items-center gap-3 px-5 border-b border-line focus-within:bg-surface-2/40">
+          <Plus size={18} strokeWidth={1.7} className="shrink-0 text-muted" aria-hidden="true" />
+          <input data-bare aria-label="New task" placeholder="Add a task, like “Call mum Friday”" required maxLength={300} value={text} onChange={(e) => setText(e.target.value)} className="flex-1 min-w-0 h-[54px] bg-transparent text-[15px] outline-none" />
+          {/* The day read from the words, open to change; it stays out of the way until something is typed. */}
+          {text.trim() && (
+            <>
+              <input aria-label="Day" type="date" value={picked ?? words.date ?? ""} onChange={(e) => setPicked(e.target.value)} className="h-9 rounded-lg border border-line-strong bg-surface px-2 text-sm" />
+              <button type="submit" className="h-9 px-3.5 rounded-lg bg-accent text-accent-ink text-sm font-semibold hover:bg-accent-hover">Add</button>
+            </>
           )}
-          <Section title="To do" side={<Link href="/planner/plan?view=tasks" className="underline underline-offset-4 hover:text-fg">All tasks</Link>}>
-            {groups(current, today).map((g) => (
-              <div key={g.title}>
-                <h3 className="pt-4 pb-1 text-xs font-medium text-muted">{g.title}</h3>
-                {g.list.length ? (
-                  <ul>{g.list.map((t) => <TaskRow key={t.id} task={t} planner={planner} showDate={g.title !== "Today"} />)}</ul>
-                ) : (
-                  <p className="py-2.5 text-sm text-muted border-b border-line">{doneToday ? "Nothing left for today." : "Nothing planned for today."}</p>
-                )}
-              </div>
-            ))}
-            {(inbox > 0 || doneToday > 0) && (
-              <p className="flex gap-5 pt-3 text-sm text-muted">
-                {inbox > 0 && <Link href="/planner/plan?view=tasks" className="underline underline-offset-4 hover:text-fg">{plural(inbox, "task")} to sort</Link>}
-                {doneToday > 0 && <Link href="/planner/plan?view=done" className="underline underline-offset-4 hover:text-fg">{doneToday} done today</Link>}
-              </p>
-            )}
-          </Section>
-          <form onSubmit={add} className="flex flex-wrap gap-2">
-            <input aria-label="New task" placeholder="Call mum tomorrow" required maxLength={300} value={text} onChange={(e) => setText(e.target.value)} className={`${FIELD} flex-1 min-w-40`} />
-            <input aria-label="Day" type="date" value={picked ?? words.date ?? ""} onChange={(e) => setPicked(e.target.value)} className={`${FIELD} !w-auto`} />
-            <button type="submit" disabled={!text.trim()} className={PRIMARY}>Add task</button>
-          </form>
-        </div>
-
-        <div className="space-y-10 min-w-0">
-          <Section title="Goals" side={<Link href="/goals" className="underline underline-offset-4 hover:text-fg">All goals</Link>}>
-            {goals.length ? (
-              <ul className="pt-2">
-                {goals.map((g, i) => (
-                  <li key={g.id} className="grid grid-cols-[minmax(0,1fr)_35%_7rem] items-center gap-4 py-1.5 text-sm">
-                    <span className="truncate text-fg" title={g.title}>{g.title}</span>
-                    <span className={`h-1.5 rounded-full overflow-hidden ${g.progress === null ? "" : "bg-surface-2"}`}>
-                      <span
-                        className="planner-fill block h-full rounded-full"
-                        style={{ width: `${goalPercent(g)}%`, background: goalColour(goals, g.id), animationDelay: `${i * 50}ms` }}
-                      />
-                    </span>
-                    <span className="text-right text-xs text-muted">{goalFigure(g)}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="py-4 text-sm text-muted">No active goals. <Link href="/goals" className="underline underline-offset-4 hover:text-fg">Set one</Link></p>
-            )}
-          </Section>
-          <Section title="Next twelve weeks" side="Tasks planned, by goal">
-            <WeeksChart tasks={tasks} goals={goals} today={today} />
-          </Section>
-          {modules.includes("habits") && <Habits today={today} onError={setError} />}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** The last two weeks of each active habit; any square checks that day in or out. */
-function Habits({ today, onError }: { today: string; onError: (message: string) => void }) {
-  const [habits, setHabits] = useState<{ id: string; name: string }[]>([]);
-  const [done, setDone] = useState<Map<string, Set<string>>>(new Map());
-  const days = Array.from({ length: 14 }, (_, i) => addDays(today, i - 13));
-
-  useEffect(() => {
-    Promise.all([getHabits(), getAllHabitLogs({ dateFrom: addDays(today, -13), dateTo: today })])
-      .then(([list, logs]) => {
-        setHabits(list.filter((h: { active: boolean }) => h.active !== false));
-        setDone(doneDatesByHabit(logs.map((l: { date: string }) => ({ ...l, date: l.date.slice(0, 10) }))));
-      })
-      .catch((e) => onError(failure("Your habits didn’t load", e)));
-  }, [today, onError]);
-
-  async function check(habit: { id: string; name: string }, day: string) {
-    const completed = !done.get(habit.id)?.has(day);
-    const mark = (on: boolean) =>
-      setDone((d) => {
-        const days = new Set(d.get(habit.id));
-        if (on) days.add(day);
-        else days.delete(day);
-        return new Map(d).set(habit.id, days);
-      });
-    mark(completed);
-    try {
-      await logHabit(habit.id, { date: day, completed });
-    } catch (e) {
-      mark(!completed);
-      onError(failure(`“${habit.name}” wasn’t changed`, e));
-    }
-  }
-
-  return (
-    <Section title="Habits" side="Two weeks">
-      {habits.length ? (
-        <ul className="pt-2">
-          {habits.map((h) => {
-            const on = done.get(h.id) ?? new Set<string>();
-            return (
-              <li key={h.id} className="grid grid-cols-[minmax(0,1fr)_60%_1.5rem] items-center gap-4 py-1.5 text-sm">
-                <span className="truncate text-fg" title={h.name}>{h.name}</span>
-                <span className="grid grid-cols-14 gap-[3px]">
-                  {days.map((d) => {
-                    const when = d === today ? "today" : showDay(d);
-                    return (
-                      <button
-                        key={d}
-                        type="button"
-                        onClick={() => check(h, d)}
-                        aria-pressed={on.has(d)}
-                        aria-label={`${h.name}, ${when}`}
-                        title={showDay(d)}
-                        className={`block h-4 rounded-[3px] hover:ring-1 hover:ring-fg ${d === today ? "ring-1 ring-line-strong" : ""} ${on.has(d) ? "bg-accent" : "bg-surface-2"}`}
-                      />
-                    );
-                  })}
+        </form>
+        <ul role="list" className="[&>li:last-child]:border-b-0">
+          {training.sessions.map((s) => (
+            <li key={s.id} className="flex items-center gap-3.5 min-h-[54px] px-5 py-2 border-b border-line hover:bg-surface-2/40">
+              <Tick done={s.done} name={s.name} onToggle={(done) => training.toggle(s, done)} />
+              <Link href={`/planner/training?plan=${s.planId}&session=${s.id}`} className="flex-1 min-w-0 flex items-center gap-4">
+                <span className="flex-1 min-w-0">
+                  <span className={`block text-[15px] font-[550] ${s.done ? "line-through text-faint" : "text-fg"}`}>{s.name}</span>
+                  <span className="block sm:hidden text-sm text-muted">{s.summary}</span>
                 </span>
-                <span className="text-right text-xs text-muted">{days.filter((d) => on.has(d)).length}</span>
-              </li>
-            );
-          })}
+                <span className="hidden sm:block w-48 shrink-0 text-sm text-muted truncate">{s.summary}</span>
+              </Link>
+              <span className="sm:min-w-28 text-right text-sm text-muted">Training</span>
+            </li>
+          ))}
+          {now.map((t) => <TaskRow key={t.id} task={t} planner={planner} wide />)}
         </ul>
-      ) : (
-        <p className="py-4 text-sm text-muted">No active habits. <Link href="/habits" className="underline underline-offset-4 hover:text-fg">Choose some</Link></p>
-      )}
-    </Section>
+        {left === 0 && (
+          <p className={`px-5 py-[18px] text-[15px] ${now.length || training.sessions.length ? "border-t border-line" : ""}`}>
+            <strong className="font-semibold">{doneToday ? "Everything for today is done." : "Nothing planned for today."}</strong>{" "}
+            <Link href="/planner/plan" className="text-muted underline underline-offset-4 hover:text-fg">Plan your week</Link>
+          </p>
+        )}
+      </Card>
+
+      {modules.includes("habits") && <HabitsCard today={today} onError={setError} />}
+
+      <Card title="Next 7 days" side={<Link href="/planner/plan?view=tasks" className="underline underline-offset-4 hover:text-fg">{inbox > 0 ? `${plural(inbox, "task")} to sort` : "All tasks"}</Link>}>
+        {next.length ? (
+          <ul role="list" className="[&>li:last-child]:border-b-0">{next.map((t) => <TaskRow key={t.id} task={t} planner={planner} wide />)}</ul>
+        ) : (
+          <CardNote>Nothing planned yet.</CardNote>
+        )}
+      </Card>
+    </div>
   );
 }

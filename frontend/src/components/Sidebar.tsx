@@ -8,7 +8,8 @@ import { authClient } from "@/lib/auth-client";
 import { HiveLogo } from "@/components/HiveLogo";
 import { usePreferences } from "@/components/PreferencesProvider";
 import { openCommandBar } from "@/components/CommandBar";
-import { homeItem, moneyItems, lifeItems, plannerItems, NavItem, isEnabled, matchesPath } from "@/lib/nav";
+import { MainAction } from "@/components/MainAction";
+import { sideItems, moreItems, NavItem, isEnabled, matchesPath } from "@/lib/nav";
 
 const OPEN_MENU_EVENT = "lh:open-menu";
 
@@ -73,9 +74,8 @@ export function Sidebar() {
     };
   }, [mobileOpen]);
 
-  const money = moneyItems.filter((i) => isEnabled(i, modules));
-  const planner = plannerItems.filter((i) => isEnabled(i, modules));
-  const life = lifeItems.filter((i) => isEnabled(i, modules));
+  const main = sideItems.filter((i) => isEnabled(i, modules));
+  const more = moreItems.filter((i) => isEnabled(i, modules));
 
   return (
     <>
@@ -100,7 +100,7 @@ export function Sidebar() {
       ref={asideRef}
       id="sidebar"
       {...(mobileOpen ? { role: "dialog", "aria-modal": true, "aria-label": "Menu" } : {})}
-      className={`fixed inset-y-0 left-0 w-64 bg-side border-r border-line flex flex-col z-50 transition-transform duration-200 lg:translate-x-0 lg:visible ${
+      className={`fixed inset-y-0 left-0 w-64 lg:w-52 bg-side border-r border-line flex flex-col z-50 transition-transform duration-200 lg:translate-x-0 lg:visible ${
         mobileOpen ? "translate-x-0" : "-translate-x-full invisible"
       }`}
     >
@@ -113,17 +113,34 @@ export function Sidebar() {
       >
         <X size={18} aria-hidden="true" />
       </button>
-      <div className="flex items-center gap-2.5 px-5 pt-5 pb-4">
-        <HiveLogo size={26} />
+      <div className="flex items-center gap-1 pl-[22px] pr-3 pt-[18px] pb-4">
+        <Link href="/" aria-label="Hive home" className="mr-auto">
+          <HiveLogo size={22} />
+        </Link>
+        <button
+          type="button"
+          onClick={openCommandBar}
+          aria-label="Search"
+          title="Search (⌘K)"
+          data-tour="search"
+          className="hidden lg:flex w-9 h-9 rounded-lg items-center justify-center text-muted hover:text-fg hover:bg-surface-2"
+        >
+          <Search size={17} aria-hidden="true" />
+        </button>
+        <span className="hidden lg:block" data-tour="add">
+          <MainAction />
+        </span>
       </div>
 
       <nav aria-label="Main navigation" className="flex-1 overflow-y-auto px-3 py-2">
-        <ul role="list">
-          <NavLink item={homeItem} pathname={pathname} />
+        <ul role="list" className="space-y-0.5">
+          {main.map((item) => <NavLink key={item.href} item={item} pathname={pathname} tour={item.href === "/money" ? "money" : undefined} />)}
         </ul>
-        {planner.length > 0 && <NavGroup label="Planner" items={planner} pathname={pathname} />}
-        <NavGroup label="Money" items={money} pathname={pathname} />
-        {life.length > 0 && <NavGroup label="Life" items={life} pathname={pathname} />}
+        {more.length > 0 && (
+          <ul role="list" aria-label="More" className="mt-3 pt-3 border-t border-line space-y-0.5">
+            {more.map((item, i) => <NavLink key={item.href} item={item} pathname={pathname} tour={i === 0 ? "life" : undefined} />)}
+          </ul>
+        )}
       </nav>
 
       <div className="border-t border-line px-3 py-3 space-y-0.5">
@@ -138,7 +155,7 @@ export function Sidebar() {
               : "text-muted hover:text-fg hover:bg-surface-2"
           }`}
         >
-          <Settings size={16} aria-hidden="true" />
+          <Settings size={17} strokeWidth={1.7} aria-hidden="true" />
           Settings
         </Link>
         <button
@@ -146,31 +163,12 @@ export function Sidebar() {
           onClick={() => authClient.signOut().finally(() => (window.location.href = "/login"))}
           className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-muted hover:text-fg hover:bg-surface-2 transition-colors"
         >
-          <LogOut size={16} aria-hidden="true" />
+          <LogOut size={17} strokeWidth={1.7} aria-hidden="true" />
           Sign out
         </button>
       </div>
     </aside>
     </>
-  );
-}
-
-// Places the welcome tour points at (see SpotlightTour).
-const TOUR_IDS: Record<string, string> = { "/months": "money", "/reports": "reports" };
-
-function NavGroup({ label, items, pathname }: { label: string; items: NavItem[]; pathname: string }) {
-  const id = `nav-${label.toLowerCase().replace(/\s+/g, "-")}`;
-  return (
-    <div className="mt-5">
-      <h2 id={id} className="px-3 mb-1.5 text-xs font-medium text-faint">
-        {label}
-      </h2>
-      <ul role="list" aria-labelledby={id} className="space-y-0.5">
-        {items.map((item, i) => (
-          <NavLink key={item.href} item={item} pathname={pathname} tour={TOUR_IDS[item.href] ?? (label === "Life" && i === 0 ? "life" : undefined)} />
-        ))}
-      </ul>
-    </div>
   );
 }
 
@@ -183,10 +181,10 @@ function NavLink({ item, pathname, tour }: { item: NavItem; pathname: string; to
         href={href}
         aria-current={active ? "page" : undefined}
         data-tour={tour}
-        className={`group flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${active ? "bg-surface-2 text-fg" : "text-muted hover:text-fg hover:bg-surface-2"}`}
+        className={`flex items-center gap-2.5 px-2.5 h-10 rounded-lg text-[15px] transition-colors ${active ? "bg-[color-mix(in_oklab,var(--fg)_6%,var(--side))] font-semibold text-fg" : "font-medium text-fg-2 hover:text-fg hover:bg-surface-2"}`}
       >
-        <Icon size={16} aria-hidden="true" className={active ? "text-accent" : "text-faint group-hover:text-fg"} />
-        <span className="flex-1">{label}</span>
+        <Icon size={18} strokeWidth={1.7} aria-hidden="true" />
+        <span className="flex-1 whitespace-nowrap tracking-[-0.01em]">{label}</span>
       </Link>
     </li>
   );

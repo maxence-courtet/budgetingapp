@@ -19,16 +19,18 @@ export function openQuickAdd(initial?: Record<string, any>) {
   window.dispatchEvent(new CustomEvent(OPEN_EVENT, { detail: initial ?? null }));
 }
 
+export const ADD = "flex items-center justify-center w-9 h-9 rounded-lg text-muted hover:text-fg hover:bg-surface-2 transition-colors";
+
 export function QuickAddButton() {
   return (
     <button
       type="button"
       onClick={() => openQuickAdd()}
-      className="flex items-center gap-2 h-12 px-4 shrink-0 rounded-xl bg-accent text-accent-ink text-sm font-semibold hover:bg-accent-hover transition-colors"
+      aria-label="New transaction"
+      title="New transaction"
+      className={ADD}
     >
-      <Plus size={16} strokeWidth={2.4} aria-hidden="true" />
-      <span className="hidden sm:inline">New transaction</span>
-      <span className="sr-only sm:hidden">New transaction</span>
+      <Plus size={18} aria-hidden="true" />
     </button>
   );
 }

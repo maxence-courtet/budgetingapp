@@ -7,12 +7,12 @@ export const ACCENTS = [
   { id: "ion", label: "Ion blue", light: "#3d5bf5", dark: "#6e8bff" },
   { id: "ember", label: "Ember", light: "#c2410c", dark: "#ff6a2b" },
   { id: "violet", label: "Violet", light: "#6d4ae8", dark: "#a78bfa" },
-  { id: "mono", label: "Mono", light: "#111113", dark: "#f2f2f2" },
+  { id: "mono", label: "Mono", light: "#17191c", dark: "#f2f2f2" },
 ] as const;
 export type AccentId = (typeof ACCENTS)[number]["id"];
 
 export const DEFAULT_THEME: ThemePref = "system";
-export const DEFAULT_ACCENT: AccentId = "honey";
+export const DEFAULT_ACCENT: AccentId = "mono";
 export const THEME_KEY = "lh-theme";
 export const ACCENT_KEY = "lh-accent";
 

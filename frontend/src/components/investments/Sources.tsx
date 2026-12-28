@@ -33,7 +33,7 @@ export function Sources({ data, account }: PartProps) {
   const oldDays = [...new Set(old.map(statementDay).filter((d): d is string => !!d))];
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-4">
       <Section title="How your total is worked out">
         <Sum
           parts={[

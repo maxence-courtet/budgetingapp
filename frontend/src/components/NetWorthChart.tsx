@@ -100,7 +100,7 @@ export function NetWorthChart() {
                 setRange(r.months);
               }}
               aria-pressed={range === r.months}
-              className={`h-7 px-2.5 rounded-md font-mono text-xs transition-colors ${
+              className={`h-7 px-2.5 rounded-md text-xs transition-colors ${
                 range === r.months ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg"
               }`}
             >
@@ -180,7 +180,7 @@ function Change({ data }: { data: Point[] }) {
   const prev = data[data.length - 2].total;
   const delta = last - prev;
   return (
-    <span className={`font-mono text-xs ${delta >= 0 ? "text-pos" : "text-neg"}`}>
+    <span className={`text-xs ${delta >= 0 ? "text-pos" : "text-neg"}`}>
       {delta >= 0 ? "+" : "−"}
       {fmt(delta)} vs last month
     </span>
@@ -260,28 +260,28 @@ function Plot({
         {yTicks.map((t) => (
           <g key={t}>
             <line x1={left} x2={left + innerW} y1={y(t)} y2={y(t)} className="stroke-line" strokeWidth={1} />
-            <text x={left - 8} y={y(t)} textAnchor="end" dominantBaseline="middle" className="fill-muted font-mono text-[11px]">
+            <text x={left - 8} y={y(t)} textAnchor="end" dominantBaseline="middle" className="fill-muted text-[11px]">
               {compact(t)}
             </text>
           </g>
         ))}
         {data.map((p, i) =>
           shown.includes(i) ? (
-            <text key={p.month} x={x(i)} y={HEIGHT - 6} textAnchor="middle" className="fill-muted font-mono text-[11px]">
+            <text key={p.month} x={x(i)} y={HEIGHT - 6} textAnchor="middle" className="fill-muted text-[11px]">
               {yearly ? p.month.slice(0, 4) : monthLabel(p.month)}
               {withYear.has(i) ? ` ’${p.month.slice(2, 4)}` : ""}
             </text>
           ) : null
         )}
-        <path d={area} className="fill-accent" opacity={0.12} />
-        <path d={line} fill="none" className="stroke-accent" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+        <path d={area} className="fill-[var(--chart-1)]" opacity={0.12} />
+        <path d={line} fill="none" className="stroke-[var(--chart-1)]" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         {hover !== null && (
           <>
             <line x1={x(hover)} x2={x(hover)} y1={PAD.top} y2={PAD.top + innerH} className="stroke-line-strong" strokeWidth={1} />
-            <circle cx={x(hover)} cy={y(data[hover].total)} r={5} className="fill-accent stroke-surface" strokeWidth={2} />
+            <circle cx={x(hover)} cy={y(data[hover].total)} r={5} className="fill-[var(--chart-1)] stroke-surface" strokeWidth={2} />
           </>
         )}
-        <circle cx={x(data.length - 1)} cy={y(data[data.length - 1].total)} r={4} className="fill-accent stroke-surface" strokeWidth={2} />
+        <circle cx={x(data.length - 1)} cy={y(data[data.length - 1].total)} r={4} className="fill-[var(--chart-1)] stroke-surface" strokeWidth={2} />
         <rect
           x={left}
           y={0}
@@ -299,11 +299,11 @@ function Plot({
           style={{ left: tipLeft }}
         >
           <p className="font-medium text-fg mb-1">{monthLabel(h.month, true)}</p>
-          <p className="flex justify-between"><span className="text-muted">Net worth</span><span className="font-mono text-fg">{signed(h.total)}</span></p>
-          <p className="flex justify-between"><span className="text-muted">Cash</span><span className="font-mono text-fg-2">{signed(h.cash)}</span></p>
+          <p className="flex justify-between"><span className="text-muted">Net worth</span><span className="text-fg">{signed(h.total)}</span></p>
+          <p className="flex justify-between"><span className="text-muted">Cash</span><span className="text-fg-2">{signed(h.cash)}</span></p>
           <p className="flex justify-between">
             <span className="text-muted">Investments{h.investmentsSource === "cost" && h.investments > 0 ? " (cost)" : ""}</span>
-            <span className="font-mono text-fg-2">{signed(h.investments)}</span>
+            <span className="text-fg-2">{signed(h.investments)}</span>
           </p>
         </div>
       )}

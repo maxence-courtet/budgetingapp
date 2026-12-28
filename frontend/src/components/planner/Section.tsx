@@ -1,14 +1,11 @@
 import { ReactNode } from "react";
+import { Card } from "@/components/ui/Card";
 
-/** A titled block with a rule under its heading: the planner's pages use these instead of cards. */
-export function Section({ title, side, children, className = "" }: { title: string; side?: ReactNode; children: ReactNode; className?: string }) {
+/** A card whose content keeps a margin: lists with their own rules, charts and text. */
+export function Section({ title, side, children, className }: { title: string; side?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`min-w-0 ${className}`}>
-      <div className="flex items-baseline justify-between gap-3 pb-2 border-b border-fg">
-        <h2 className="text-base font-semibold text-fg">{title}</h2>
-        {side && <div className="text-xs text-muted shrink-0">{side}</div>}
-      </div>
-      {children}
-    </section>
+    <Card title={title} side={side} className={className}>
+      <div className="px-5 pt-1 pb-4 [&>ul:last-child>li:last-child]:border-b-0">{children}</div>
+    </Card>
   );
 }

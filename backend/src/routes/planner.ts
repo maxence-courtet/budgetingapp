@@ -151,7 +151,7 @@ router.get("/goals", async (req, res) => {
   const userId = req.userId!;
   const goals = await prisma.goal.findMany({
     where: { userId, status: "ACTIVE" },
-    select: { id: true, title: true, deadline: true, areaId: true, targetValue: true, currentValue: true, startValue: true, unit: true },
+    select: { id: true, title: true, deadline: true, areaId: true, targetValue: true, currentValue: true, startValue: true, unit: true, createdAt: true },
     orderBy: { createdAt: "asc" },
   });
   res.json(await withProgress(userId, goals));

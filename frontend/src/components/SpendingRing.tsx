@@ -116,14 +116,14 @@ export function SpendingRing({
           ))}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none px-8" aria-live="polite">
-          <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-muted truncate max-w-full">
+          <span className="text-xs text-muted truncate max-w-full">
             {current ? current.name : totalLabel}
           </span>
           {(() => {
             const label = fmtWhole(current ? current.value : total);
             // Longer amounts (currency codes like "CHF", big totals) shrink to stay inside the ring.
             const size = label.length > 11 ? "text-[16px]" : label.length > 8 ? "text-[18px]" : "text-[22px]";
-            return <span className={`mt-0.5 ${size} leading-tight font-semibold font-mono text-fg whitespace-nowrap`}>{label}</span>;
+            return <span className={`mt-0.5 ${size} leading-tight font-semibold text-fg whitespace-nowrap`}>{label}</span>;
           })()}
           <span className="text-xs text-muted">
             {current
@@ -176,8 +176,8 @@ export function SpendingRing({
                 </span>
                 {s.detail && <span className="block text-xs text-muted truncate">{s.detail}</span>}
               </span>
-              <span className="font-mono text-xs text-muted w-9 text-right">{pct(s.value)}</span>
-              <span className="font-mono text-sm text-fg w-20 text-right">{fmtWhole(s.value)}</span>
+              <span className="text-xs text-muted w-9 text-right">{pct(s.value)}</span>
+              <span className="text-sm text-fg w-20 text-right">{fmtWhole(s.value)}</span>
             </button>
             {s.id === "__other" && otherOpen && (
               <ul id={`${uid}-other`} role="list" className="ml-[1.4rem] pl-3 border-l border-line mb-1">
@@ -189,8 +189,8 @@ export function SpendingRing({
                         <ArrowLeftRight size={11} className="text-muted shrink-0" aria-label="transfer" />
                       )}
                     </span>
-                    <span className="font-mono text-xs text-muted w-9 text-right">{pct(t.value)}</span>
-                    <span className="font-mono text-[13px] text-fg-2 w-20 text-right">{fmtWhole(t.value)}</span>
+                    <span className="text-xs text-muted w-9 text-right">{pct(t.value)}</span>
+                    <span className="text-[13px] text-fg-2 w-20 text-right">{fmtWhole(t.value)}</span>
                   </li>
                 ))}
               </ul>

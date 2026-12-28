@@ -91,11 +91,11 @@ export default function AccountDetail({
         {/* Balance first, with what it is made of right under it. */}
         <div className="space-y-4 mb-6 lg:mb-0 lg:order-2 lg:sticky lg:top-6">
           <section aria-label="Balance" className="bg-surface border border-line rounded-2xl p-5 sm:p-6">
-            <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
+            <p className="text-xs text-muted">
               {String(account.type ?? "").replace(/_/g, " ").toLowerCase()} · balance
             </p>
             <p
-              className={`mt-2 font-mono text-[34px] sm:text-[40px] font-medium tracking-[-0.03em] leading-none ${
+              className={`mt-2 text-[34px] sm:text-[40px] font-medium tracking-[-0.03em] leading-none ${
                 balance >= 0 ? "text-fg" : "text-neg"
               }`}
             >
@@ -112,7 +112,7 @@ export default function AccountDetail({
             <section aria-labelledby="cat-balances" className="bg-surface border border-line rounded-2xl overflow-hidden">
               <h2
                 id="cat-balances"
-                className="px-4 pt-4 pb-2 font-mono text-[11px] uppercase tracking-[0.08em] text-muted"
+                className="px-4 pt-4 pb-2 text-xs text-muted"
               >
                 By category
               </h2>
@@ -121,7 +121,7 @@ export default function AccountDetail({
                   <li key={c.id ?? c.name} className="flex items-center justify-between gap-3 px-4 py-2.5">
                     <span className="text-sm text-fg truncate">{c.name}</span>
                     <span
-                      className={`shrink-0 font-mono text-sm font-medium ${
+                      className={`shrink-0 text-sm font-medium ${
                         c.balance > 0 ? "text-pos" : c.balance < 0 ? "text-neg" : "text-muted"
                       }`}
                     >

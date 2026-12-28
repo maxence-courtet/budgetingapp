@@ -372,9 +372,9 @@ function TradeFields({
 
       <p className="sm:col-span-2 lg:col-span-3 text-sm text-muted" aria-live="polite">
         {kind.sign > 0 ? "Added to the account's cash" : kind.sign < 0 ? "Taken from the account's cash" : "Counted as income"}{" "}
-        <span className="font-mono font-semibold text-fg">{total == null || isNaN(total) ? "—" : fmtIn(total, tradeCurrency)}</span>
+        <span className="font-semibold text-fg">{total == null || isNaN(total) ? "—" : fmtIn(total, tradeCurrency)}</span>
         {foreign && total != null && !isNaN(total) && parseFloat(form.fxRate) > 0 && (
-          <span className="font-mono text-fg-2"> = {fmt(total * parseFloat(form.fxRate))}</span>
+          <span className="text-fg-2"> = {fmt(total * parseFloat(form.fxRate))}</span>
         )}
       </p>
     </div>
@@ -724,13 +724,13 @@ export default function TradesPage() {
                         className="w-full flex items-center gap-3 px-3 sm:px-4 py-3 text-left hover:bg-surface-2 transition-colors"
                       >
                         <span className="w-11 shrink-0 text-center leading-none">
-                          <span className="block font-mono text-[10px] uppercase tracking-[0.06em] text-muted">
+                          <span className="block text-xs text-muted">
                             {date.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })}
                           </span>
                           <span className="block mt-1 text-[17px] font-semibold text-fg">
                             {date.toLocaleDateString("en-US", { day: "numeric", timeZone: "UTC" })}
                           </span>
-                          <span className="block mt-0.5 font-mono text-[10px] text-faint">{date.getUTCFullYear()}</span>
+                          <span className="block mt-0.5 text-[10px] text-faint">{date.getUTCFullYear()}</span>
                         </span>
                         <span className="flex-1 min-w-0">
                           <span className="flex items-center gap-2">
@@ -756,7 +756,7 @@ export default function TradesPage() {
                           </span>
                         </span>
                         <span
-                          className={`shrink-0 font-mono text-[15px] font-semibold ${kind.sign > 0 ? "text-pos" : "text-fg"}`}
+                          className={`shrink-0 text-[15px] font-semibold ${kind.sign > 0 ? "text-pos" : "text-fg"}`}
                           title={kind.sign > 0 ? "Added to cash" : kind.sign < 0 ? "Taken from cash" : "Value that day"}
                         >
                           {kind.sign > 0 ? "+" : kind.sign < 0 ? "−" : ""}

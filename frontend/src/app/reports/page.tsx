@@ -13,7 +13,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 
 type Tab = "accounts" | "monthly";
 
-const eyebrow = "font-mono text-[11px] uppercase tracking-[0.08em] text-muted";
+const eyebrow = "text-xs text-muted";
 
 function signed(n: number) {
   return `${n >= 0 ? "+" : "−"}${fmt(n)}`;
@@ -187,15 +187,15 @@ function AccountsReport({
       >
         <p className={eyebrow}>Total across {accounts.length} accounts</p>
         <p
-          className={`mt-1 text-[28px] sm:text-[32px] leading-tight font-semibold font-mono ${total >= 0 ? "text-fg" : "text-neg"}`}
+          className={`mt-1 text-[28px] sm:text-[32px] leading-tight font-semibold ${total >= 0 ? "text-fg" : "text-neg"}`}
         >
           {total < 0 && "−"}
           {fmt(total)}
         </p>
-        <p className="mt-1 text-xs font-mono text-muted">
-          <span className="text-pos">in {fmtWhole(totalIn)}</span>
+        <p className="mt-1 text-xs text-muted">
+          <span>in {fmtWhole(totalIn)}</span>
           <span className="mx-1.5 text-faint">·</span>
-          <span className="text-neg">out {fmtWhole(totalOut)}</span>
+          <span>out {fmtWhole(totalOut)}</span>
           <span className="mx-1.5 text-faint">·</span>
           paid to date
         </p>
@@ -235,8 +235,8 @@ function AccountsReport({
                     </span>
                   </span>
                   <span
-                    className={`shrink-0 text-[15px] font-semibold font-mono ${
-                      acct.balance >= 0 ? "text-pos" : "text-neg"
+                    className={`shrink-0 text-[15px] font-semibold ${
+                      acct.balance >= 0 ? "text-fg" : "text-neg"
                     }`}
                   >
                     {signed(acct.balance)}
@@ -289,7 +289,7 @@ function CategoryBalances({
             >
               <span className="min-w-0 truncate text-fg-2">{cat.name}</span>
               <span
-                className={`shrink-0 font-mono ${cat.balance >= 0 ? "text-pos" : "text-neg"}`}
+                className={`shrink-0 ${cat.balance >= 0 ? "text-fg" : "text-neg"}`}
               >
                 {signed(cat.balance)}
               </span>
@@ -382,13 +382,13 @@ function MonthlyReport({ data }: { data: any }) {
       label: "Income",
       value: `+${fmtWhole(paid.income ?? 0)}`,
       title: fmt(paid.income ?? 0),
-      color: "text-pos",
+      color: "text-fg",
     },
     {
       label: "Spending",
       value: `−${fmtWhole(paid.spending ?? 0)}`,
       title: fmt(paid.spending ?? 0),
-      color: "text-neg",
+      color: "text-fg",
     },
     {
       label: "Transfers",
@@ -408,7 +408,7 @@ function MonthlyReport({ data }: { data: any }) {
           <div>
             <p className={eyebrow}>Net · paid</p>
             <p
-              className={`mt-1 text-[28px] sm:text-[32px] leading-tight font-semibold font-mono ${net >= 0 ? "text-pos" : "text-neg"}`}
+              className={`mt-1 text-[28px] sm:text-[32px] leading-tight font-semibold ${net >= 0 ? "text-fg" : "text-neg"}`}
             >
               {signed(net)}
             </p>
@@ -431,7 +431,7 @@ function MonthlyReport({ data }: { data: any }) {
             >
               <dt className="text-xs text-muted">{t.label}</dt>
               <dd
-                className={`mt-0.5 text-[15px] sm:text-base font-semibold font-mono truncate ${t.color}`}
+                className={`mt-0.5 text-[15px] sm:text-base font-semibold truncate ${t.color}`}
                 title={t.title}
               >
                 {t.value}
@@ -487,7 +487,7 @@ function MonthlyReport({ data }: { data: any }) {
                     {cat.name}
                   </span>
                   <span
-                    className={`shrink-0 text-[15px] font-semibold font-mono ${cat.net >= 0 ? "text-pos" : "text-fg"}`}
+                    className={`shrink-0 text-[15px] font-semibold ${cat.net >= 0 ? "text-pos" : "text-fg"}`}
                   >
                     {signed(cat.net)}
                   </span>
@@ -495,12 +495,12 @@ function MonthlyReport({ data }: { data: any }) {
                 {cat.spending > 0 && (
                   <div className="mt-1.5 flex items-center gap-3">
                     <span
-                      className="flex-1 h-1 rounded-full bg-surface-2 overflow-hidden"
+                      className="flex-1 h-1.5 rounded-full bg-track overflow-hidden"
                       aria-hidden="true"
                     >
                       {maxSpending > 0 && (
                         <span
-                          className="block h-full rounded-full bg-accent"
+                          className="block h-full rounded-full bg-bar"
                           style={{
                             width: `${(cat.spending / maxSpending) * 100}%`,
                           }}
@@ -508,7 +508,7 @@ function MonthlyReport({ data }: { data: any }) {
                       )}
                     </span>
                     {cat.income > 0 && cat.spending > 0 && (
-                      <span className="shrink-0 text-xs font-mono text-muted">
+                      <span className="shrink-0 text-xs text-muted">
                         <span className="text-pos">in +{fmt(cat.income)}</span>
                         <span className="mx-1 text-faint">·</span>
                         out −{fmt(cat.spending)}

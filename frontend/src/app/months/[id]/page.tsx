@@ -148,7 +148,7 @@ export default function MonthDetailPage({ params }: { params: Promise<{ id: stri
       </Link>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 mb-5">
-        <h1 className="text-[24px] sm:text-[28px] font-semibold tracking-tight text-fg mr-auto">
+        <h1 className="text-[21px] font-[650] tracking-[-0.02em] text-fg mr-auto">
           {MONTH_NAMES[month.month - 1]} {month.year}
         </h1>
         <button
@@ -292,8 +292,8 @@ function Stat({
   const progress = planned > 0 && !signed ? Math.min(value / planned, 1) : null;
   return (
     <div className="bg-surface border border-line rounded-2xl p-3 sm:p-4 min-w-0">
-      <p className="font-mono text-[10px] sm:text-[11px] uppercase tracking-[0.08em] text-muted">{label}</p>
-      <p className={`mt-1 text-base sm:text-xl font-semibold font-mono truncate ${tone === "pos" ? "text-pos" : "text-neg"}`}>
+      <p className="text-xs sm:text-xs text-muted">{label}</p>
+      <p className={`mt-1 text-base sm:text-xl font-semibold truncate ${tone === "pos" ? "text-pos" : "text-neg"}`}>
         {signed ? (value >= 0 ? "+" : "−") : ""}
         {fmtWhole(value)}
       </p>

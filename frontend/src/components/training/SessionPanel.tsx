@@ -43,7 +43,7 @@ const weightText = (b: SetsBlock, kg?: number | null) =>
   kg == null ? "a weight you choose" : b.bodyweight ? (kg ? `body weight + ${kg} kg` : "body weight") : `${kg} kg`;
 
 /** One session: what to do, and what was done. Typing saves by itself. */
-export function SessionPanel({ session: s, plan, training, onClose }: { session: Session; plan: Plan; training: Training; onClose: () => void }) {
+export function SessionPanel({ session: s, plan, training, onClose }: { session: Session; plan: Plan; training: Training; onClose?: () => void }) {
   const { change, update, type, saving } = training;
   const blocks = blocksOf(plan, s);
   const [typed, setTyped] = useState<Typed>(() => asTyped(blocks, s.log));
@@ -85,7 +85,7 @@ export function SessionPanel({ session: s, plan, training, onClose }: { session:
   }
 
   return (
-    <section aria-label={s.name} className="border-t border-fg">
+    <section aria-label={s.name} className="rounded-2xl border border-line bg-surface px-5 pt-1 pb-2">
       <header className="flex items-center gap-3 py-3">
         <Tick done={s.done} name={s.name} onToggle={(done) => update(s, { done })} />
         <h2 className="text-lg font-semibold mr-auto">{s.name}</h2>
@@ -96,7 +96,7 @@ export function SessionPanel({ session: s, plan, training, onClose }: { session:
           {DAYS.map((d, i) => <option key={d} value={i}>{d} {showDay(dateIn(plan, s.week, i))}</option>)}
           <option value={-1}>Not this week</option>
         </select>
-        <button type="button" onClick={onClose} aria-label="Close" className="w-8 h-8 -mr-2 flex items-center justify-center text-muted hover:text-fg"><X size={18} aria-hidden="true" /></button>
+        {onClose && <button type="button" onClick={onClose} aria-label="Close" className="w-8 h-8 -mr-2 flex items-center justify-center text-muted hover:text-fg"><X size={18} aria-hidden="true" /></button>}
       </header>
 
       {s.text && <p className="pb-3 text-sm whitespace-pre-line">{s.text}</p>}
@@ -176,7 +176,7 @@ export function SessionPanel({ session: s, plan, training, onClose }: { session:
         <Planned key={JSON.stringify([s.targets, s.note, s.ownName])} session={s} blocks={blocks.filter((b) => !b.archived)} onSave={(data) => update(s, data)} />
         <div className="pt-3">
           {confirming ? (
-            <ConfirmDelete label="What you logged in it goes too." action="Delete session" onCancel={() => setConfirming(false)} onConfirm={async () => { if (await change("The session wasn’t deleted", () => deleteTrainingSession(s.id))) onClose(); }} />
+            <ConfirmDelete label="What you logged in it goes too." action="Delete session" onCancel={() => setConfirming(false)} onConfirm={async () => { if (await change("The session wasn’t deleted", () => deleteTrainingSession(s.id))) onClose?.(); }} />
           ) : (
             <button type="button" onClick={() => setConfirming(true)} className="text-sm text-muted hover:text-loss">Delete session</button>
           )}

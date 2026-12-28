@@ -106,7 +106,7 @@ export function GoalMilestones({ goal, goalId, unit, milestones, onChange, onErr
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <p className="font-mono text-[11px] text-muted uppercase tracking-[0.08em]">
+        <p className="text-xs text-muted">
           Milestones{milestones.length > 0 && ` · ${doneCount}/${milestones.length}`}
         </p>
         {!adding && (
@@ -144,7 +144,7 @@ export function GoalMilestones({ goal, goalId, unit, milestones, onChange, onErr
                 <div className="flex items-start gap-2">
                   <div className="flex-1 min-w-0">
                     <p className={`text-sm leading-snug ${m.completedAt ? "text-muted line-through" : "text-fg"}`}>{m.title}</p>
-                    <p className="font-mono text-[11px] text-muted">
+                    <p className="text-[11px] text-muted">
                       {m.targetValue != null && `${fmtNum(m.targetValue)}${unit ? ` ${unit}` : ""}`}
                       {m.targetValue != null && m.dueDate && " · "}
                       {m.dueDate && <span className={overdue ? "text-neg" : ""}>{overdue ? "overdue · " : "by "}{shortDate(m.dueDate)}</span>}

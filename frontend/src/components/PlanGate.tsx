@@ -11,7 +11,7 @@ import { PLAN_NAMES, PlanId } from "@/lib/plans";
 /** A small "Plus" / "Pro" chip for things the user's plan doesn't include. */
 export function PlanChip({ plan }: { plan: PlanId }) {
   return (
-    <span className="inline-flex items-center gap-1 h-5 px-1.5 rounded-md bg-accent-soft text-accent-strong font-mono text-[10px] font-semibold uppercase tracking-[0.06em]">
+    <span className="inline-flex items-center gap-1 h-5 px-1.5 rounded-md bg-accent-soft text-accent-strong text-xs font-semibold">
       <Lock size={10} aria-hidden="true" />
       {PLAN_NAMES[plan]}
     </span>
@@ -28,7 +28,7 @@ export function UpgradeCard({ title, text, plan = "PLUS", compact }: { title: st
           <Sparkles size={18} className="text-accent" aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-accent-strong">Hive {PLAN_NAMES[plan]}</p>
+          <p className="text-xs text-accent-strong">Hive {PLAN_NAMES[plan]}</p>
           <h2 className={`${compact ? "text-[15px]" : "text-lg"} font-semibold text-fg mt-0.5`}>{title}</h2>
           <p className="text-sm text-fg-2 mt-1">{text}</p>
           <a
@@ -65,7 +65,7 @@ function HealthConsent() {
   }
   return (
     <div className="max-w-2xl">
-      <h1 className="text-[24px] sm:text-[28px] font-semibold tracking-tight text-fg mb-5">Fitness</h1>
+      <h1 className="text-[21px] font-[650] tracking-[-0.02em] text-fg mb-5">Fitness</h1>
       <div className="rounded-2xl border border-line bg-surface p-6 sm:p-8 space-y-4">
         <span className="w-10 h-10 rounded-xl bg-accent-soft flex items-center justify-center">
           <HeartPulse size={18} className="text-accent" aria-hidden="true" />
@@ -109,7 +109,7 @@ function AccessEnded() {
   const { trial, upgradeUrl } = usePreferences();
   return (
     <div className="max-w-2xl">
-      <h1 className="text-[24px] sm:text-[28px] font-semibold tracking-tight text-fg mb-5">
+      <h1 className="text-[21px] font-[650] tracking-[-0.02em] text-fg mb-5">
         {trial ? "Your free month has ended" : "Your plan has ended"}
       </h1>
       <div className="rounded-2xl border border-accent/40 bg-accent-soft p-6 sm:p-8 space-y-3">
@@ -145,10 +145,10 @@ export function PlanGate({ children }: { children: React.ReactNode }) {
   if (!entitlements.access && !pathname.startsWith("/settings")) return <AccessEnded />;
   const item = ITEMS.find((i) => matchesPath(i, pathname) || pathname.startsWith(`${i.href}/`));
   if (item?.module && !canUse(item.module)) {
-    if (PREVIEW_MODULES.includes(item.module)) return <h1 className="text-[24px] sm:text-[28px] font-semibold tracking-tight text-fg">Page not found</h1>;
+    if (PREVIEW_MODULES.includes(item.module)) return <h1 className="text-[21px] font-[650] tracking-[-0.02em] text-fg">Page not found</h1>;
     return (
       <div className="max-w-2xl">
-        <h1 className="text-[24px] sm:text-[28px] font-semibold tracking-tight text-fg mb-5">{item.label}</h1>
+        <h1 className="text-[21px] font-[650] tracking-[-0.02em] text-fg mb-5">{item.label}</h1>
         <UpgradeCard
           title={`${item.label} isn't part of your plan`}
           text={`${item.description}. Upgrade to turn it on; anything you saved here before is kept.`}

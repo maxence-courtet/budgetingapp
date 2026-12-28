@@ -34,19 +34,19 @@ export function TransactionList({ transactions, categories = [], onSelect, onSta
             : tx.toAccount?.name;
         const title = tx.description || category || "Transaction";
         const sign = tx.type === "INCOME" ? "+" : tx.type === "SPENDING" ? "−" : "";
-        const color = tx.type === "INCOME" ? "text-gain" : tx.type === "SPENDING" ? "text-loss" : "text-muted";
+        const color = tx.type === "INCOME" ? "text-gain" : tx.type === "SPENDING" ? "text-fg" : "text-muted";
 
         const body = (
           <>
             <span className="w-11 shrink-0 text-center leading-none">
-              <span className="block font-mono text-[10px] uppercase tracking-[0.06em] text-muted">
+              <span className="block text-xs text-muted">
                 {date.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })}
               </span>
               <span className="block mt-1 text-[17px] font-semibold text-fg">
                 {date.toLocaleDateString("en-US", { day: "numeric", timeZone: "UTC" })}
               </span>
               {showYear && (
-                <span className="block mt-0.5 font-mono text-[10px] text-faint">{date.getUTCFullYear()}</span>
+                <span className="block mt-0.5 text-[10px] text-faint">{date.getUTCFullYear()}</span>
               )}
             </span>
             <span className="flex-1 min-w-0">
@@ -56,7 +56,7 @@ export function TransactionList({ transactions, categories = [], onSelect, onSta
               </span>
             </span>
             <span className="shrink-0 text-right">
-              <span className={`block text-[15px] font-semibold font-mono ${color}`}>
+              <span className={`block text-[15px] font-semibold ${color}`}>
                 {sign}
                 {fmt(tx.amount)}
               </span>
@@ -101,16 +101,17 @@ export function TransactionList({ transactions, categories = [], onSelect, onSta
 
 /** Compact status: a pill with the full word from sm up, a short tag on phones. */
 function StatusDot({ status }: { status: string }) {
+  const word = status.charAt(0) + status.slice(1).toLowerCase();
   return (
     <span
-      className={`inline-block py-1 rounded-md font-mono text-[10px] font-medium uppercase tracking-[0.04em] text-center w-[2.6rem] sm:w-[4.75rem] ${
+      className={`inline-block py-1 rounded-md text-xs font-medium text-center w-[2.6rem] sm:w-[4.75rem] ${
         STATUS_COLORS[status as TransactionStatus] ?? ""
       }`}
       title={status.toLowerCase()}
     >
-      <span className="sm:hidden" aria-hidden="true">{status.slice(0, 4)}</span>
-      <span className="hidden sm:inline">{status}</span>
-      <span className="sr-only sm:hidden">{status}</span>
+      <span className="sm:hidden" aria-hidden="true">{word.slice(0, 4)}</span>
+      <span className="hidden sm:inline">{word}</span>
+      <span className="sr-only sm:hidden">{word}</span>
     </span>
   );
 }

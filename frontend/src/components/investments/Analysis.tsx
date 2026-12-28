@@ -7,10 +7,10 @@ import { BarList, Reading, Table, TimeChart } from "./charts";
 
 export function Analysis({ data, account }: PartProps) {
   return (
-    <div className="space-y-10">
+    <div className="space-y-4">
       <Returns data={data} />
       <Falls data={data} account={account} />
-      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
+      <div className="grid gap-4 items-start lg:grid-cols-2">
         <Section title="Companies you own" side="All accounts">
           {data.exposure.companies.length ? (
             <>
@@ -19,13 +19,13 @@ export function Analysis({ data, account }: PartProps) {
             </>
           ) : <p className="pt-3 text-sm text-muted">No shares yet.</p>}
         </Section>
-        <div className="space-y-10">
+        <div className="space-y-4">
           <Section title="By country" side="All accounts"><Shares rows={data.exposure.countries} total={data.views.all.value} /></Section>
           <Section title="By currency" side="All accounts"><Shares rows={data.exposure.currencies} total={data.views.all.value} /></Section>
         </div>
       </div>
       <WhatIf data={data} />
-      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
+      <div className="grid gap-4 items-start lg:grid-cols-2">
         <Costs data={data} account={account} />
         <CurrencyEffect data={data} account={account} />
       </div>
@@ -145,7 +145,7 @@ function Costs({ data, account }: PartProps) {
   const orders = inAccount(data.orders, account);
   const sizes = SIZES.map(([a, b, name]) => ({ name, own: orders.filter((o) => o.amount >= a && o.amount < b) })).filter((s) => s.own.length);
   return (
-    <div className="space-y-10">
+    <div className="space-y-4">
       <Section title="What it costs per year" side={value > 0 ? `${percent(total / value, 2)} of the value` : undefined}>
         {rows.length ? (
           <Table head={["", data.currency, "Of the value"]}>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { Search, CornerDownLeft, ArrowRight } from "lucide-react";
 import { navItems, ModuleId } from "@/lib/nav";
@@ -24,7 +25,7 @@ interface Command {
 
 const OPEN_EVENT = "lh:open-command";
 
-/** Focuses the command bar; on phones it opens full screen from the header's search button. */
+/** Opens the command bar: over the page, full screen on phones. */
 export function openCommandBar() {
   window.dispatchEvent(new Event(OPEN_EVENT));
 }
@@ -59,8 +60,9 @@ export function CommandBar() {
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  // Phones only: the bar is hidden until the header's search button opens it full screen.
   const [sheet, setSheet] = useState(false);
+  /** What had the focus before, to go back to. */
+  const opener = useRef<HTMLElement | null>(null);
   const { modules } = usePreferences();
   const planner = modules.includes("planner");
   const inPlanner = usePathname().startsWith("/planner") && planner;
@@ -68,11 +70,14 @@ export function CommandBar() {
 
   useEffect(() => {
     function onOpen() {
-      setSheet(true);
-      setOpen(true);
-      // After the overlay renders; on iOS focus must stay in the tap's call stack to raise the keyboard.
+      opener.current = document.activeElement as HTMLElement | null;
+      // Rendered at once: a hidden field can't take the focus, and on iOS only
+      // a focus within the tap itself raises the keyboard.
+      flushSync(() => {
+        setSheet(true);
+        setOpen(true);
+      });
       inputRef.current?.focus();
-      requestAnimationFrame(() => inputRef.current?.focus());
     }
     window.addEventListener(OPEN_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_EVENT, onOpen);
@@ -82,8 +87,7 @@ export function CommandBar() {
     function onKey(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        inputRef.current?.focus();
-        setOpen(true);
+        openCommandBar();
       }
     }
     window.addEventListener("keydown", onKey);
@@ -143,6 +147,7 @@ export function CommandBar() {
     setOpen(false);
     setSheet(false);
     inputRef.current?.blur();
+    opener.current?.focus();
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
@@ -165,14 +170,15 @@ export function CommandBar() {
 
   return (
     <div
-      className={`flex-1 min-w-0 lg:relative lg:block ${
-        sheet ? "fixed inset-0 z-50 bg-canvas p-3 flex flex-col" : "hidden"
-      }`}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Search or add"
+      onMouseDown={(e) => e.target === e.currentTarget && close()}
+      className={sheet ? "fixed inset-0 z-50 bg-canvas lg:bg-black/30 p-3 lg:pt-[14vh] flex flex-col lg:items-center" : "hidden"}
     >
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 lg:w-[36rem]">
       <label
         htmlFor="command-input"
-        data-tour="search"
         className="flex-1 min-w-0 flex items-center gap-3 h-12 px-4 rounded-xl border border-line-strong bg-surface focus-within:border-accent focus-within:ring-2 focus-within:ring-accent/30 transition-colors cursor-text"
       >
         <Search size={18} className="text-muted shrink-0" aria-hidden="true" />
@@ -195,12 +201,11 @@ export function CommandBar() {
             setOpen(true);
           }}
           onFocus={() => setOpen(true)}
-          onBlur={() => setTimeout(() => !sheet && setOpen(false), 120)}
           onKeyDown={onKeyDown}
           className="flex-1 min-w-0 bg-transparent outline-none text-base lg:text-[15px] text-fg"
         />
-        <kbd className="hidden sm:inline font-mono text-xs text-muted border border-line-strong rounded-md px-1.5 py-0.5">
-          ⌘K
+        <kbd className="hidden sm:inline text-xs text-muted border border-line-strong rounded-md px-1.5 py-0.5">
+          Esc
         </kbd>
       </label>
       {sheet && (
@@ -215,7 +220,7 @@ export function CommandBar() {
           id="command-results"
           role="listbox"
           aria-label="Commands"
-          className="mt-2 p-1.5 rounded-xl border border-line-strong bg-surface overflow-y-auto lg:absolute lg:z-30 lg:left-0 lg:right-0 lg:shadow-2xl lg:shadow-black/20"
+          className="mt-2 p-1.5 rounded-xl border border-line-strong bg-surface overflow-y-auto lg:w-[36rem] lg:shadow-xl lg:shadow-black/10"
         >
           {results.map((c, i) => (
             <li
@@ -234,7 +239,7 @@ export function CommandBar() {
             >
               <ArrowRight size={14} className={i === active ? "text-accent" : "text-faint"} aria-hidden="true" />
               <span className="flex-1 truncate">{c.label}</span>
-              <span className="font-mono text-[11px] text-faint">{c.hint}</span>
+              <span className="text-[11px] text-faint">{c.hint}</span>
               {i === active && <CornerDownLeft size={13} className="text-muted" aria-hidden="true" />}
             </li>
           ))}

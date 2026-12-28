@@ -38,7 +38,7 @@ export function Tax({ data, account }: PartProps) {
   }
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-4">
       <div>
         <div role="group" aria-label="Tax year" className="flex flex-wrap gap-2">
           {years.map((y) => (
@@ -53,7 +53,7 @@ export function Tax({ data, account }: PartProps) {
         </dl>
         <p className="mt-4 max-w-3xl text-xs text-muted">These use market prices on 31 December. A tax return may need the tax office’s own year-end values, which can differ slightly. This helps you fill it in and is not tax advice.</p>
       </div>
-      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
+      <div className="grid gap-4 items-start lg:grid-cols-2">
         {own.map((y) => (
           <Section key={y.accountId} title={`${accountName(data, y.accountId)}, 31 December`} side={<button type="button" onClick={() => copy(y)} className="underline underline-offset-4 hover:text-fg">Copy table</button>}>
             <Table head={["Holding", "Quantity", `Value ${data.currency}`]}>

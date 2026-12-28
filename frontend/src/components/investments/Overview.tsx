@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { InvestmentAccounts } from "@/components/InvestmentAccounts";
 import { Section } from "@/components/planner/Section";
+import { Figures } from "@/components/ui/Figures";
 import { plural } from "@/lib/date";
 import { accountColour, accountName, Dashboard, inAccount, longDay, PartProps, percent, percentChange, sum, tone, whole, wholeChange } from "@/lib/investments";
 import { BarList, Line, Reading, Table, TimeChart } from "./charts";
@@ -12,30 +13,25 @@ export function Overview({ data, account, onChange }: PartProps & { onChange: ()
   const v = data.views[account];
   const all = account === "all";
   const held = inAccount(data.holdings, account).filter((h) => h.quantity > 0);
-  const income = sum(inAccount(data.income, account), (r) => r.net);
-  const fees = sum(inAccount(data.fees, account), (f) => f.amount);
   const largest = held.filter((h) => h.value > 0).slice(0, 10);
 
   return (
-    <div className="space-y-10">
-      <div>
-        <p className="text-[40px] sm:text-5xl font-semibold tracking-tight leading-none text-fg">{whole(v.value)}</p>
-        <p className="mt-3 text-base text-fg-2">
-          {v.putIn > 0 ? <><span className={`font-medium ${tone(v.gain)}`}>{wholeChange(v.gain)} ({percentChange(v.gainPct)})</span> on {whole(v.putIn)} put in</> : "Record a transfer into the account to see your gain."}
-        </p>
-        <p className="mt-1 text-xs text-muted">{priceNote(data)} {data.holdings.length > 0 && <Link href="/investments?view=sources" className="underline underline-offset-4 hover:text-fg">See the sources</Link>}</p>
-        <dl className="mt-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-x-6 gap-y-5 border-t border-line pt-5">
-          <Figure name="Last trading day" value={v.dayChange === null ? "–" : wholeChange(v.dayChange)} note={percentChange(v.dayChangePct, 2)} className={tone(v.dayChange)} />
-          <Figure name="Return per year" value={percentChange(v.moneyWeighted)} note="counting when you paid in" className={tone(v.moneyWeighted)} />
-          <Figure name="Income received" value={whole(income)} note="after tax withheld" />
-          <Figure name="Fees paid" value={whole(fees)} note={v.putIn > 0 ? `${percent(fees / v.putIn, 2)} of money put in` : ""} />
-          <Figure name="Cash" value={whole(v.cash)} note={v.value > 0 ? `${percent(v.cash / v.value)} of the total` : ""} />
-        </dl>
+    <div className="space-y-4">
+      <div className="mb-6 [&>dl]:mb-3">
+        <Figures
+          items={[
+            { name: all ? "Value today" : `${accountName(data, account)} today`, value: whole(v.value), note: v.putIn > 0 ? `${wholeChange(v.gain)} (${percentChange(v.gainPct)}) on what you put in` : "Record a transfer into the account to see your gain.", tone: v.putIn > 0 ? tone(v.gain) : undefined },
+            { name: "Put in", value: whole(v.putIn), note: v.moneyWeighted === null ? "" : `${percentChange(v.moneyWeighted)} a year` },
+            { name: "Last trading day", value: v.dayChange === null ? "–" : wholeChange(v.dayChange), note: v.dayChangePct === null ? "" : percentChange(v.dayChangePct, 2), tone: tone(v.dayChange) },
+            { name: "Cash", value: whole(v.cash), note: v.value > 0 ? `${percent(v.cash / v.value)} of the total` : "" },
+          ]}
+        />
+        <p className="text-sm text-muted">{priceNote(data)} {data.holdings.length > 0 && <Link href="/investments?view=sources" className="underline underline-offset-4 hover:text-fg">See the sources</Link>}</p>
       </div>
 
       <History data={data} account={account} />
 
-      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
+      <div className="grid gap-4 items-start lg:grid-cols-2">
         {all && (
           <Section title="Where the money sits">
             <BarList rows={data.groups.map((g) => ({ name: g.name, value: g.value, colour: g.name === "Cash" ? "var(--faint)" : undefined, text: `${whole(g.value)} · ${percent(g.value / v.value, 0)}` }))} />
@@ -80,16 +76,6 @@ function priceNote(data: Dashboard) {
   return [now, old].filter(Boolean).join(", ") + (none ? `, ${none} without a price` : "") + ".";
 }
 
-function Figure({ name, value, note, className = "" }: { name: string; value: string; note?: string; className?: string }) {
-  return (
-    <div>
-      <dt className="text-xs text-muted">{name}</dt>
-      <dd className={`mt-1 text-xl font-semibold tracking-tight ${className || "text-fg"}`}>{value}</dd>
-      {note && note !== "–" && <dd className="mt-0.5 text-xs text-muted">{note}</dd>}
-    </div>
-  );
-}
-
 const RANGES = [
   { name: "1 year", days: 366 },
   { name: "3 years", days: 1097 },
@@ -126,7 +112,7 @@ function History({ data, account }: PartProps) {
     <Section
       title="Value against money put in"
       side={
-        <div className="flex flex-wrap justify-end gap-x-5 gap-y-1">
+        <div className="flex flex-wrap items-center justify-end gap-x-5 gap-y-1">
           {compare.length > 0 && (
             <div role="group" aria-label="Compare with" className="flex gap-3">
               {compare.map((c) => (
@@ -137,9 +123,9 @@ function History({ data, account }: PartProps) {
               ))}
             </div>
           )}
-          <div role="group" aria-label="Period" className="flex gap-3">
+          <div role="group" aria-label="Period" className="flex gap-0.5 -mr-3">
             {RANGES.map((r, i) => (
-              <button key={r.name} type="button" aria-pressed={i === range} onClick={() => setRange(i)} className={i === range ? "text-fg font-medium underline underline-offset-4" : "hover:text-fg"}>{r.name}</button>
+              <button key={r.name} type="button" aria-pressed={i === range} onClick={() => setRange(i)} className={`h-9 px-3 rounded-lg ${i === range ? "bg-surface-2 font-semibold text-fg" : "hover:bg-surface-2 hover:text-fg"}`}>{r.name}</button>
             ))}
           </div>
         </div>

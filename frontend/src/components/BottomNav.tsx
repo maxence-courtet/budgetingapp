@@ -27,7 +27,7 @@ export function BottomNav() {
     >
       <ul role="list" className="grid grid-cols-5 h-16 max-w-md mx-auto">
         <Tab href="/" label="Home" icon={Home} active={matchesPath(homeItem, pathname)} />
-        <Tab href="/months" label="Money" icon={PiggyBank} active={inMoney} tour="money" />
+        <Tab href="/money" label="Money" icon={PiggyBank} active={inMoney} tour="money" />
         <li className="flex items-center justify-center">
           <button
             type="button"
@@ -72,8 +72,8 @@ function Tab({ href, label, icon: Icon, active, tour }: { href: string; label: s
           active ? "text-fg" : "text-muted"
         }`}
       >
-        <span className={`flex items-center justify-center w-12 h-7 rounded-full transition-colors ${active ? "bg-accent-soft" : ""}`}>
-          <Icon size={20} aria-hidden="true" className={active ? "text-accent" : ""} />
+        <span className={`flex items-center justify-center w-12 h-7 rounded-full transition-colors ${active ? "bg-surface-2" : ""}`}>
+          <Icon size={20} aria-hidden="true" strokeWidth={active ? 2 : 1.7} />
         </span>
         {label}
       </Link>

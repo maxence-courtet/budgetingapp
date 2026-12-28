@@ -31,7 +31,7 @@ interface ConnectedApp {
 
 const inputClass =
   "w-full border border-line-strong rounded-xl px-3 py-2 text-sm bg-surface text-fg focus:outline-none focus:ring-2 focus:ring-accent";
-const subheading = "font-mono text-[11px] text-muted uppercase tracking-[0.08em]";
+const subheading = "text-xs text-muted";
 
 function formatDate(value: string | Date | null) {
   return value ? new Date(value).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : null;

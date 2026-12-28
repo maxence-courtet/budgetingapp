@@ -112,7 +112,7 @@ export default function SettingsPage() {
         </div>
 
         <fieldset className="space-y-3">
-          <legend className="font-mono text-[11px] text-muted uppercase tracking-[0.08em] mb-3">Theme</legend>
+          <legend className="text-xs text-muted mb-3">Theme</legend>
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
             {THEME_OPTIONS.map(({ id, label, hint, icon: Icon }) => {
               const selected = theme === id;
@@ -139,7 +139,7 @@ export default function SettingsPage() {
         </fieldset>
 
         <fieldset className="space-y-3">
-          <legend className="font-mono text-[11px] text-muted uppercase tracking-[0.08em] mb-3">Accent color</legend>
+          <legend className="text-xs text-muted mb-3">Accent color</legend>
           <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 sm:gap-3">
             {ACCENTS.map((a) => {
               const selected = accent === a.id;
@@ -196,7 +196,7 @@ function PlanSection() {
     <section aria-labelledby="plan-heading" className="bg-surface border border-line rounded-2xl p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">Your plan</p>
+          <p className="text-xs text-muted">Your plan</p>
           <h2 id="plan-heading" className="mt-1 text-2xl font-semibold tracking-tight text-fg">
             {ended ? (trial ? "Free trial ended" : "Plan ended") : trial ? "Free trial" : `Hive ${PLAN_NAMES[plan]}`}
           </h2>

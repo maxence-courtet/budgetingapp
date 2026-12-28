@@ -1,7 +1,6 @@
 "use client";
 
-import { localISO } from "@/lib/date";
-import { useState, useEffect, useCallback } from "react";
+import { Suspense, useState, useEffect, useCallback } from "react";
 import {
   getGoals,
   createGoal,
@@ -15,38 +14,30 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ConfirmDelete } from "@/components/ui/ConfirmDelete";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { GoalMilestones } from "@/components/GoalMilestones";
-import { goalFigure, goalPercent, fraction, milestoneReached, isDecreasing, fmtNum } from "@/lib/goals";
-import { plural } from "@/lib/date";
-import { Plus, Pencil, Trash2 } from "lucide-react";
+import { Card, ROW_BUTTON } from "@/components/ui/Card";
+import { Figure, Figures } from "@/components/ui/Figures";
+import { ProgressBar } from "@/components/ui/ProgressBar";
+import { PaceWord } from "@/components/GoalList";
+import { goalFigure, goalPace, fraction, milestoneReached, isDecreasing, fmtNum } from "@/lib/goals";
+import { ChevronDown, Pencil, Trash2 } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 
 type StatusFilter = "ALL" | "ACTIVE" | "COMPLETED" | "ABANDONED";
 
 const STATUS_FILTERS: { id: StatusFilter; label: string }[] = [
-  { id: "ALL", label: "All" },
   { id: "ACTIVE", label: "Active" },
   { id: "COMPLETED", label: "Done" },
   { id: "ABANDONED", label: "Dropped" },
+  { id: "ALL", label: "All" },
 ];
 
 const INPUT = "w-full h-10 border border-line-strong rounded-xl px-3 text-sm text-fg bg-surface focus:outline-none focus:ring-2 focus:ring-accent";
 const LABEL = "block text-xs font-medium text-muted mb-1";
 
-const TYPE_BADGE_STYLES: Record<string, string> = {
-  FINANCIAL: "bg-accent-soft text-accent-strong",
-  HABIT: "bg-green-100 text-green-700",
-  FITNESS: "bg-orange-100 text-orange-700",
-  PERSONAL: "bg-purple-100 text-purple-700",
-};
-
-const STATUS_BADGE_STYLES: Record<string, string> = {
-  ACTIVE: "bg-blue-100 text-blue-700",
-  COMPLETED: "bg-green-100 text-green-700",
-  ABANDONED: "bg-surface-2 text-muted",
-};
-
-function todayISO(): string {
-  return localISO();
-}
+const TYPES: Record<string, string> = { FINANCIAL: "Financial", HABIT: "Habit", FITNESS: "Fitness", PERSONAL: "Personal" };
+const STATUSES: Record<string, string> = { COMPLETED: "Done", ABANDONED: "Dropped" };
+/** The columns of the table, from the sm breakpoint up. */
+const COLUMNS = "sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_6.5rem_7.5rem_1rem]";
 
 function daysUntil(dateISO: string): number {
   const today = new Date();
@@ -58,10 +49,10 @@ function daysUntil(dateISO: string): number {
 
 function formatDate(iso: string): string {
   try {
-    return new Date(iso).toLocaleDateString("en-US", {
+    return new Date(iso).toLocaleDateString("en-GB", {
       month: "short",
       day: "numeric",
-      year: "numeric",
+      ...(iso.slice(0, 4) === String(new Date().getFullYear()) ? {} : { year: "numeric" }),
     });
   } catch {
     return iso;
@@ -69,10 +60,22 @@ function formatDate(iso: string): string {
 }
 
 export default function GoalsPage() {
+  return (
+    <Suspense fallback={<LoadingState message="Loading goals…" />}>
+      <Goals />
+    </Suspense>
+  );
+}
+
+function Goals() {
   const [goals, setGoals] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("ACTIVE");
+
+  // One goal is open at a time; Home links straight to one.
+  const asked = useSearchParams().get("open");
+  const [openId, setOpenId] = useState<string | null>(asked);
 
   // Create form
   const [showCreate, setShowCreate] = useState(false);
@@ -223,17 +226,28 @@ export default function GoalsPage() {
     setEditDeadline(goal.deadline ? goal.deadline.slice(0, 10) : "");
   };
 
+  const active = goals.filter((g) => g.status === "ACTIVE");
+  const late = active.filter((g) => goalPace(g).late);
+  // The share of the way it is short of its plan, so kilos and francs compare.
+  const gap = (g: any) => (goalPace(g).plan ?? 0) - (g.progress ?? 0);
+  const furthest = [...late].sort((a, b) => gap(b) - gap(a))[0];
+  const next = active.filter((g) => g.deadline && daysUntil(g.deadline) >= 0).sort((a, b) => a.deadline.localeCompare(b.deadline))[0];
+  const figures: Figure[] = [
+    { name: "On track", value: `${active.length - late.length} of ${active.length}`, note: late.length ? `${late.length} behind` : "All of them", tone: late.length ? "text-loss" : undefined },
+    ...(furthest ? [{ name: "Furthest behind", value: furthest.title, note: goalFigure(furthest) }] : []),
+    ...(next ? [{ name: "Due next", value: formatDate(next.deadline), note: next.title }] : []),
+  ];
+
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title="Goals"
         action={
           !showCreate ? (
             <button
               onClick={openCreate}
-              className="flex items-center gap-1.5 px-4 py-2 text-sm font-medium bg-accent text-accent-ink rounded-xl hover:bg-accent-hover transition-colors"
+              className={ROW_BUTTON}
             >
-              <Plus size={16} aria-hidden="true" />
               New goal
             </button>
           ) : undefined
@@ -242,8 +256,11 @@ export default function GoalsPage() {
 
       {error && <ErrorBanner message={error} onDismiss={() => setError("")} />}
 
-      {/* Status filter */}
-      <div role="group" aria-label="Filter by status" className="grid grid-cols-4 sm:inline-grid p-1 rounded-xl bg-surface-2">
+      {active.length > 0 && <Figures items={figures} />}
+
+      {/* Status filter, once there is more than one kind to see */}
+      {goals.some((g) => g.status !== "ACTIVE") && (
+      <div role="group" aria-label="Filter by status" className="flex gap-0.5 -ml-1">
         {STATUS_FILTERS.map((f) => {
           const count = f.id === "ALL" ? goals.length : goals.filter((g) => g.status === f.id).length;
           return (
@@ -252,16 +269,17 @@ export default function GoalsPage() {
               type="button"
               onClick={() => setStatusFilter(f.id)}
               aria-pressed={statusFilter === f.id}
-              className={`h-9 px-3 rounded-lg text-sm font-medium transition-colors ${
-                statusFilter === f.id ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg"
+              className={`h-9 px-3 rounded-lg text-sm transition-colors ${
+                statusFilter === f.id ? "bg-surface-2 font-semibold text-fg" : "text-muted hover:bg-surface-2 hover:text-fg"
               }`}
             >
               {f.label}
-              {count > 0 && <span className="ml-1 font-mono text-xs text-faint">{count}</span>}
+              {count > 0 && <span className="ml-1 text-xs text-faint">{count}</span>}
             </button>
           );
         })}
       </div>
+      )}
 
       {/* Create form */}
       {showCreate && (
@@ -383,35 +401,50 @@ export default function GoalsPage() {
       {/* Goals grid */}
       {filteredGoals.length === 0 ? (
         <EmptyState
-          message={statusFilter === "ALL" ? "No goals yet." : `No ${statusFilter.toLowerCase()} goals.`}
-          cta={statusFilter === "ALL" ? { label: "Create your first goal", onClick: openCreate } : undefined}
+          message={goals.length === 0 ? "No goals yet." : `No ${statusFilter.toLowerCase()} goals.`}
+          cta={goals.length === 0 ? { label: "Create your first goal", onClick: openCreate } : undefined}
         />
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4 items-start">
+        <Card>
+          <div aria-hidden="true" className={`hidden sm:grid ${COLUMNS} gap-4 px-5 py-2.5 border-b border-line text-[13px] text-muted`}>
+            <span>Goal</span>
+            <span>Progress, and where you planned to be</span>
+            <span>Status</span>
+            <span className="text-right">Due</span>
+          </div>
+          <div className="divide-y divide-line">
           {filteredGoals.map((goal: any) => {
             const hasTarget = goal.targetValue != null && (goal.targetValue > 0 || isDecreasing(goal));
             const current = goal.currentValue ?? 0;
-            const pct = goalPercent(goal);
             const decreasing = isDecreasing(goal);
             const hasBar = hasTarget || goal.tasksTotal > 0;
             const finished = goal.status !== "ACTIVE";
             const unitSuffix = goal.unit ? ` ${goal.unit}` : "";
 
-            const deadlineDays = goal.deadline ? daysUntil(goal.deadline) : null;
-            const deadlineColor =
-              deadlineDays === null
-                ? "text-muted"
-                : deadlineDays < 7
-                ? "text-neg"
-                : deadlineDays < 30
-                ? "text-yellow-600"
-                : "text-muted";
-
-            const typeBadge = TYPE_BADGE_STYLES[goal.type] ?? "bg-surface-2 text-muted";
-            const statusBadge = STATUS_BADGE_STYLES[goal.status] ?? "bg-surface-2 text-muted";
+            const pace = goalPace(goal);
+            const overdue = !finished && goal.deadline && daysUntil(goal.deadline) < 0;
+            const open = openId === goal.id;
+            const steps = (goal.milestones ?? []).filter((m: any) => m.targetValue != null && fraction(goal, m.targetValue) > 0 && fraction(goal, m.targetValue) < 1);
 
             return (
-              <article key={goal.id} aria-label={goal.title} className="bg-surface border border-line rounded-2xl p-4 sm:p-5 flex flex-col gap-3">
+              <article key={goal.id} aria-label={goal.title}>
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  onClick={() => { setOpenId(open ? null : goal.id); setEditingId(null); setDeleteConfirm(null); }}
+                  className={`w-full grid grid-cols-[minmax(0,1fr)_auto] ${COLUMNS} items-center gap-x-4 gap-y-2 min-h-[62px] px-5 py-3 text-left transition-colors ${open ? "bg-surface-2/50" : "hover:bg-surface-2/50"}`}
+                >
+                  <span className="min-w-0">
+                    <span className="block text-[15px] font-[550] text-fg">{goal.title}</span>
+                    <span className="block text-sm text-muted">{goalFigure(goal)}</span>
+                  </span>
+                  <span className="order-last sm:order-none col-span-2 sm:col-span-1">{hasBar && <ProgressBar value={goal.progress ?? 0} plan={finished ? null : pace.plan} late={!finished && pace.late} label={goal.title} />}</span>
+                  {finished ? <PaceWord late={false} word={STATUSES[goal.status] ?? goal.status} /> : <PaceWord {...pace} />}
+                  <span className={`hidden sm:block text-right text-sm ${overdue ? "font-semibold text-loss" : "text-muted"}`}>{goal.deadline ? formatDate(goal.deadline) : "No date"}</span>
+                  <ChevronDown size={16} aria-hidden="true" className={`hidden sm:block text-faint transition-transform ${open ? "rotate-180" : ""}`} />
+                </button>
+                {open && (
+                <div className="border-t border-line px-5 py-4 flex flex-col gap-4 max-w-2xl">
                 {editingId === goal.id ? (
                   <form
                     className="grid grid-cols-1 sm:grid-cols-2 gap-3"
@@ -469,33 +502,12 @@ export default function GoalsPage() {
                   </form>
                 ) : (
                   <>
-                    {/* Header */}
-                    <div className="flex items-start gap-2">
-                      <div className="flex-1 min-w-0">
-                        <h3 className="text-base font-semibold text-fg leading-snug">{goal.title}</h3>
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1">
-                          <span className={`inline-flex items-center px-1.5 py-0.5 rounded font-mono text-[10px] uppercase tracking-[0.04em] ${typeBadge}`}>
-                            {goal.type}
-                          </span>
-                          {finished && (
-                            <span className={`inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium ${statusBadge}`}>
-                              {goal.status?.charAt(0) + goal.status?.slice(1).toLowerCase()}
-                            </span>
-                          )}
-                          {goal.deadline && (
-                            <span className={`text-xs font-medium ${finished ? "text-muted" : deadlineColor}`}>
-                              {finished || deadlineDays === null
-                                ? `Deadline ${formatDate(goal.deadline)}`
-                                : deadlineDays < 0
-                                ? `${plural(Math.abs(deadlineDays), "day")} overdue`
-                                : deadlineDays === 0
-                                ? "Due today"
-                                : `${plural(deadlineDays, "day")} left`}
-                              {!finished && <span className="text-muted font-normal">{" · "}{formatDate(goal.deadline)}</span>}
-                            </span>
-                          )}
-                        </div>
-                      </div>
+                    <div className="flex items-start gap-4">
+                      <p className="flex-1 min-w-0 text-sm text-muted leading-relaxed">
+                        {goal.description && <span className="block text-fg-2">{goal.description}</span>}
+                        {[TYPES[goal.type], goal.deadline && `due ${formatDate(goal.deadline)}`, goal.startValue != null && `started at ${fmtNum(goal.startValue)}${unitSuffix}`].filter(Boolean).join(", ")}
+                        {steps.length > 0 && <span className="block">{steps.map((m: any) => `${m.title} at ${fmtNum(m.targetValue)}${unitSuffix}${m.completedAt || milestoneReached(goal, m.targetValue) ? " (reached)" : ""}`).join(", ")}</span>}
+                      </p>
                       <div className="flex shrink-0 -mr-1.5 -mt-1">
                         <button
                           type="button"
@@ -524,43 +536,6 @@ export default function GoalsPage() {
                       />
                     )}
 
-                    {goal.description && (
-                      <p className="text-sm text-muted leading-relaxed">{goal.description}</p>
-                    )}
-
-                    {/* Progress bar */}
-                    {hasBar && (
-                      <div>
-                        <div className="flex justify-between items-baseline gap-2 mb-1.5">
-                          <span className="font-mono text-sm text-fg">
-                            {goalFigure(goal)}
-                            {hasTarget && goal.startValue != null && <span className="text-xs text-muted"> from {fmtNum(goal.startValue)}</span>}
-                          </span>
-                          <span className="font-mono text-sm font-medium text-fg-2">{pct}%</span>
-                        </div>
-                        <div className="relative">
-                          <div className="h-2 bg-surface-2 rounded-full overflow-hidden">
-                            <div
-                              className="h-full bg-accent rounded-full transition-all duration-300"
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-                          {(goal.milestones ?? [])
-                            .filter((m: any) => m.targetValue != null && fraction(goal, m.targetValue) > 0 && fraction(goal, m.targetValue) < 1)
-                            .map((m: any) => (
-                              <span
-                                key={m.id}
-                                title={`${m.title} · ${fmtNum(m.targetValue)}${unitSuffix}`}
-                                className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full border-2 border-surface ${
-                                  m.completedAt || milestoneReached(goal, m.targetValue) ? "bg-accent" : "bg-line-strong"
-                                }`}
-                                style={{ left: `${fraction(goal, m.targetValue) * 100}%` }}
-                              />
-                            ))}
-                        </div>
-                      </div>
-                    )}
-
                     {/* Quick progress update */}
                     {hasTarget && goal.status === "ACTIVE" && (
                       <form
@@ -580,12 +555,12 @@ export default function GoalsPage() {
                           }
                           placeholder={decreasing ? "New value" : "Add or subtract"}
                           aria-label={decreasing ? `New value for ${goal.title}` : `Change progress of ${goal.title} by`}
-                          className="flex-1 min-w-0 w-0 h-9 border border-line-strong rounded-xl px-3 text-sm bg-surface focus:outline-none focus:ring-2 focus:ring-accent"
+                          className="w-44 h-10 border border-line-strong rounded-xl px-3 text-sm bg-surface focus:outline-none focus:ring-2 focus:ring-accent"
                         />
                         <button
                           type="submit"
                           disabled={updatingProgress === goal.id || !progressInputs[goal.id]}
-                          className="h-9 px-3 text-sm font-medium bg-accent text-accent-ink rounded-xl hover:bg-accent-hover disabled:opacity-50 transition-colors"
+                          className="h-10 px-3.5 text-sm font-semibold bg-accent text-accent-ink rounded-xl hover:bg-accent-hover disabled:opacity-50 transition-colors"
                         >
                           {updatingProgress === goal.id ? "..." : decreasing ? "Set" : "Update"}
                         </button>
@@ -608,10 +583,13 @@ export default function GoalsPage() {
                     </div>
                   </>
                 )}
+                </div>
+                )}
               </article>
             );
           })}
-        </div>
+          </div>
+        </Card>
       )}
     </div>
   );

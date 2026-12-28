@@ -17,7 +17,7 @@ export function Setup({ training, plan, onDeleted }: { training: Training; plan:
   const [editing, setEditing] = useState<string | null>(null);
   const workouts = plan.workouts.filter((w) => !w.archived);
   return (
-    <div className="grid gap-x-12 gap-y-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)] items-start">
+    <div className="grid gap-4 items-start lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)]">
       <Section title="Workouts" side={editing !== "new" && <button type="button" onClick={() => setEditing("new")} className="underline underline-offset-4 hover:text-fg">Add a workout</button>}>
         {editing === "new" && <WorkoutEditor plan={plan} training={training} onClose={() => setEditing(null)} />}
         {!workouts.length && editing !== "new" && (

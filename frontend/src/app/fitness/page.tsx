@@ -264,7 +264,7 @@ export default function FitnessPage() {
                   activeTab === t ? "border-line-strong" : "border-line"
                 }`}
               >
-                <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">{SHORT_LABELS[t]}</p>
+                <p className="text-xs text-muted">{SHORT_LABELS[t]}</p>
                 <p className="mt-1 text-[22px] sm:text-2xl font-semibold text-fg tabular-nums leading-tight">
                   {formatNumber(entry.value)}
                   <span className="text-sm font-normal text-muted ml-1">{entry.unit}</span>
