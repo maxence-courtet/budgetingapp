@@ -27,6 +27,8 @@ export function Sources({ data, account }: PartProps) {
   const providers = (["Yahoo Finance", "CoinGecko"] as const).map((name) => ({ name, rows: live.filter((h) => h.provider === name), missing: old.filter((h) => h.provider === name) }));
   const rates = data.rates.filter((r) => held.some((h) => h.currency === r.currency));
   const cash = data.views[account].cash;
+  // Some small coins are no longer traded: their last price can be years old.
+  const stale = live.filter((h) => h.priceAt && Date.parse(data.today) - Date.parse(h.priceAt) > 7 * 864e5);
   const statementDay = (h: Holding) => data.accounts.find((a) => a.id === h.accountId)?.statementDate ?? null;
   const oldDays = [...new Set(old.map(statementDay).filter((d): d is string => !!d))];
 
@@ -70,6 +72,11 @@ export function Sources({ data, account }: PartProps) {
         {providers.filter((p) => p.missing.length).map((p) => (
           <p key={p.name} className="mt-4 text-sm text-fg-2">{p.name} gave no price for {plural(p.missing.length, "holding")}, so {p.missing.length === 1 ? "it counts" : "they count"} at the statement’s price. Try “Refresh prices” in a few minutes.</p>
         ))}
+        {stale.length > 0 && (
+          <p className="mt-4 text-sm text-fg-2">
+            {stale.length === 1 ? "One price is" : `${stale.length} prices are`} more than a week old: {stale.slice(0, 8).map((h) => `${h.name} (${longDay(h.priceAt!.slice(0, 10))}, ${exact(h.value)})`).join(", ")}{stale.length > 8 && ` and ${stale.length - 8} more`}.
+          </p>
+        )}
       </Section>
 
       {held.length > 0 && <OneHolding held={held} data={data} account={account} />}
