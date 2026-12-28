@@ -1,33 +1,16 @@
 "use client";
 
 import { useRef } from "react";
-import { Check, Pencil } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { localISO } from "@/lib/date";
 import { addDays } from "@/lib/habitStats";
 import { relativeDay, Task, taskParent } from "@/lib/planner";
+import { Tick } from "./Tick";
 import { openTask } from "./NewTask";
 import type { Planner } from "./usePlanner";
 
 export function TaskCheck({ task, onToggle }: { task: Task; onToggle: (done: boolean) => void }) {
-  const done = !!task.completedAt;
-  return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={done}
-      aria-label={`Done: ${task.title}`}
-      onClick={() => onToggle(!done)}
-      className="shrink-0 w-6 h-6 -m-1 flex items-center justify-center group/check"
-    >
-      <span
-        className={`w-4 h-4 rounded-[4px] border flex items-center justify-center transition-colors ${
-          done ? "bg-fg border-fg text-canvas" : "border-line-strong bg-surface group-hover/check:border-fg"
-        }`}
-      >
-        {done && <Check size={12} strokeWidth={3} aria-hidden="true" />}
-      </span>
-    </button>
-  );
+  return <Tick done={!!task.completedAt} name={task.title} onToggle={onToggle} />;
 }
 
 const MOVE = "relative underline underline-offset-4 hover:text-fg";

@@ -14,6 +14,7 @@ import {
   CalendarDays,
   ListTodo,
   Layers,
+  Dumbbell,
   LucideIcon,
 } from "lucide-react";
 
@@ -60,6 +61,7 @@ export const lifeItems: NavItem[] = [
 export const plannerItems: NavItem[] = [
   { href: "/planner/today", label: "Today", icon: ListTodo, module: "planner" },
   { href: "/planner/plan", label: "Plan", icon: CalendarDays, module: "planner" },
+  { href: "/planner/training", label: "Training", icon: Dumbbell, module: "planner" },
   { href: "/planner/areas", label: "Areas and projects", icon: Layers, module: "planner" },
 ];
 
@@ -72,7 +74,7 @@ export const setupItems: NavItem[] = [
 
 export const moduleItems: NavItem[] = [
   ...[...moneyItems, ...lifeItems].filter((i) => i.module),
-  { href: "/planner/today", label: "Planner", icon: ListTodo, module: "planner", description: "Tasks, a weekly plan, areas and projects" },
+  { href: "/planner/today", label: "Planner", icon: ListTodo, module: "planner", description: "Tasks, a weekly plan, training, areas and projects" },
 ];
 
 /** Modules in preview: offered only to the accounts that have them, never as an upgrade. */

@@ -156,7 +156,7 @@ export function PlanGate({ children }: { children: React.ReactNode }) {
       </div>
     );
   }
-  if (item?.module === "fitness" && !healthConsentAt) return <HealthConsent />;
+  if ((item?.module === "fitness" || pathname.startsWith("/planner/training")) && !healthConsentAt) return <HealthConsent />;
   return <>{children}</>;
 }
 

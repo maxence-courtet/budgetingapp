@@ -82,6 +82,7 @@ router.patch("/", async (req, res) => {
 
 async function deleteFitnessData(userId: string) {
   await prisma.$transaction([
+    prisma.trainingPlan.deleteMany({ where: { userId } }), // with its workouts and sessions
     prisma.fitnessPlanDay.deleteMany({ where: { userId } }),
     prisma.fitnessPlan.deleteMany({ where: { userId } }),
     prisma.fitnessEntry.deleteMany({ where: { userId } }),
@@ -109,7 +110,7 @@ export async function requireHealthConsent(req: Request, res: Response, next: Ne
 router.get("/export", async (req, res) => {
   const userId = req.userId!;
   const where = { where: { userId } };
-  const [user, accounts, categories, budgetTemplates, budgetLines, months, transactions, trades, habits, habitLogs, fitnessEntries, fitnessPlans, fitnessPlanDays, goals, goalMilestones, notes, netWorthSnapshots, aiUsage, areas, projects, tasks] =
+  const [user, accounts, categories, budgetTemplates, budgetLines, months, transactions, trades, habits, habitLogs, fitnessEntries, fitnessPlans, fitnessPlanDays, goals, goalMilestones, notes, netWorthSnapshots, aiUsage, areas, projects, tasks, trainingPlans, trainingWorkouts, trainingSessions] =
     await Promise.all([
       prisma.user.findUniqueOrThrow({ where: { id: userId } }),
       prisma.account.findMany(where),
@@ -132,6 +133,9 @@ router.get("/export", async (req, res) => {
       prisma.area.findMany(where),
       prisma.project.findMany(where),
       prisma.task.findMany(where),
+      prisma.trainingPlan.findMany(where),
+      prisma.trainingWorkout.findMany(where),
+      prisma.trainingSession.findMany(where),
     ]);
   res.json({
     exportedAt: new Date().toISOString(),
@@ -142,6 +146,7 @@ router.get("/export", async (req, res) => {
     fitness: { entries: fitnessEntries, plans: fitnessPlans, planDays: fitnessPlanDays },
     goals: { goals, milestones: goalMilestones },
     planner: { areas, projects, tasks },
+    training: { plans: trainingPlans, workouts: trainingWorkouts, sessions: trainingSessions },
     notes,
     netWorthSnapshots,
     aiUsage,
@@ -162,6 +167,7 @@ router.delete("/", async (req, res) => {
     prisma.fitnessPlanDay.deleteMany(where),
     prisma.fitnessPlan.deleteMany(where),
     prisma.fitnessEntry.deleteMany(where),
+    prisma.trainingPlan.deleteMany(where), // with its workouts and sessions
     prisma.task.deleteMany(where),
     prisma.project.deleteMany(where),
     prisma.goalMilestone.deleteMany(where),

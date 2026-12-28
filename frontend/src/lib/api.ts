@@ -1,3 +1,5 @@
+import { localISO } from '@/lib/date';
+import type { NewPlan, Plan, PlannedSession, PlanSettings, PlanSummary, SessionInput, WeekSettings, WorkoutInput } from '@/lib/training';
 import type { Area, PlannerGoal, Project, Task, TaskInput } from '@/lib/planner';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://budgetingapp-production-3aab.up.railway.app/api';
@@ -251,3 +253,24 @@ export const createProject = (data: Partial<Project>): Promise<Project> =>
 export const updateProject = (id: string, data: Partial<Project>): Promise<Project> =>
   fetchApi(`/planner/projects/${id}`, { method: 'PATCH', body: JSON.stringify(data) });
 export const deleteProject = (id: string) => fetchApi(`/planner/projects/${id}`, { method: 'DELETE' });
+
+// Training log. A change answers with the whole plan; `today` goes along because targets depend on the user's own day.
+const training = (path: string, method: string, data: object = {}): Promise<Plan> =>
+  fetchApi(`/training${path}`, { method, body: JSON.stringify({ ...data, today: localISO() }) });
+export const getTrainingPlans = (): Promise<PlanSummary[]> => fetchApi('/training/plans');
+export const getTrainingPlan = (id: string): Promise<Plan> => fetchApi(`/training/plans/${id}?today=${localISO()}`);
+export const createTrainingPlan = (data: NewPlan) => training('/plans', 'POST', data);
+export const updateTrainingPlan = (id: string, data: { title?: string; startDate?: string; weeks?: number; status?: string; goalId?: string | null; settings?: PlanSettings }) =>
+  training(`/plans/${id}`, 'PATCH', data);
+export const deleteTrainingPlan = (id: string) => fetchApi(`/training/plans/${id}`, { method: 'DELETE' });
+export const updateTrainingWeek = (planId: string, week: number, data: Partial<WeekSettings>) => training(`/plans/${planId}/weeks/${week}`, 'PATCH', data);
+export const arrangeTrainingWeek = (planId: string, week: number, free: number[] | null) => training(`/plans/${planId}/weeks/${week}/arrange`, 'POST', { free });
+export const createWorkout = (planId: string, data: WorkoutInput) => training(`/plans/${planId}/workouts`, 'POST', data);
+export const updateWorkout = (id: string, data: Partial<WorkoutInput>) => training(`/workouts/${id}`, 'PATCH', data);
+export const deleteWorkout = (id: string): Promise<Plan> => fetchApi(`/training/workouts/${id}?today=${localISO()}`, { method: 'DELETE' });
+export const addTrainingSession = (planId: string, data: { date: string; workoutId?: string; name?: string }): Promise<Plan & { added: string }> =>
+  training(`/plans/${planId}/sessions`, 'POST', data) as Promise<Plan & { added: string }>;
+export const updateTrainingSession = (id: string, data: SessionInput) => training(`/sessions/${id}`, 'PATCH', data);
+export const deleteTrainingSession = (id: string): Promise<Plan> => fetchApi(`/training/sessions/${id}?today=${localISO()}`, { method: 'DELETE' });
+export const getTrainingSessions = (from: string, to: string): Promise<PlannedSession[]> =>
+  fetchApi(`/training/sessions?from=${from}&to=${to}&today=${localISO()}`);

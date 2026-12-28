@@ -16,6 +16,8 @@ import { Section } from "@/components/planner/Section";
 import { TaskRow } from "@/components/planner/TaskRow";
 import { FIELD, PRIMARY } from "@/components/planner/TaskEditor";
 import { WeeksChart } from "@/components/planner/WeeksChart";
+import { Tick } from "@/components/planner/Tick";
+import { useSessions } from "@/components/training/useSessions";
 import { failure, usePlanner } from "@/components/planner/usePlanner";
 
 /** What needs doing, in the order it needs doing. A task finished just now stays where it was. */
@@ -38,6 +40,7 @@ export default function TodayPage() {
   // null = not touched: the day comes from the words, if they end in one.
   const [picked, setPicked] = useState<string | null>(null);
   const today = localISO();
+  const training = useSessions(today, today, setError);
 
   if (loading) return <LoadingState message="Loading your day…" />;
   if (failed) return <LoadFailed what="Your day" onRetry={retry} />;
@@ -65,6 +68,21 @@ export default function TodayPage() {
 
       <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
         <div className="space-y-6 min-w-0">
+          {training.sessions.length > 0 && (
+            <Section title="Training" side={<Link href="/planner/training" className="underline underline-offset-4 hover:text-fg">This week</Link>}>
+              <ul>
+                {training.sessions.map((s) => (
+                  <li key={s.id} className="flex items-start gap-3 py-2.5 border-b border-line text-sm">
+                    <span className="pt-0.5"><Tick done={s.done} name={s.name} onToggle={(done) => training.toggle(s, done)} /></span>
+                    <Link href={`/planner/training?plan=${s.planId}&session=${s.id}`} className="flex-1 min-w-0 flex items-baseline justify-between gap-4 hover:underline underline-offset-4">
+                      <span className={s.done ? "line-through text-faint" : "text-fg"}>{s.name}</span>
+                      <span className="text-muted">{s.summary}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
           <Section title="To do" side={<Link href="/planner/plan?view=tasks" className="underline underline-offset-4 hover:text-fg">All tasks</Link>}>
             {groups(current, today).map((g) => (
               <div key={g.title}>

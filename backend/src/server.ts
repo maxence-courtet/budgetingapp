@@ -14,6 +14,7 @@ import investmentRoutes from './routes/investments';
 import habitRoutes from './routes/habits';
 import fitnessRoutes from './routes/fitness';
 import goalRoutes from './routes/goals';
+import trainingRoutes from './routes/training';
 import plannerRoutes from './routes/planner';
 import noteRoutes from './routes/notes';
 import statsRoutes from './routes/stats';
@@ -60,6 +61,8 @@ app.use('/api/habits', authMiddleware, requireModule('habits'), habitRoutes);
 app.use('/api/fitness', authMiddleware, requireModule('fitness'), requireHealthConsent, fitnessRoutes);
 app.use('/api/goals', authMiddleware, requireModule('goals'), goalRoutes);
 app.use('/api/notes', authMiddleware, requireModule('notes'), noteRoutes);
+// The training log is part of the planner preview, and holds health data like fitness does.
+app.use('/api/training', authMiddleware, requireModule('planner'), requireHealthConsent, trainingRoutes);
 app.use('/api/planner', authMiddleware, requireModule('planner'), plannerRoutes);
 app.use('/api/stats', active, statsRoutes);
 

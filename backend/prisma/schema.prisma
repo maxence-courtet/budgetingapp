@@ -50,6 +50,9 @@ model User {
   areas             Area[]
   projects          Project[]
   tasks             Task[]
+  trainingPlans     TrainingPlan[]
+  trainingWorkouts  TrainingWorkout[]
+  trainingSessions  TrainingSession[]
   netWorthSnapshots NetWorthSnapshot[]
   aiUsage           AiUsage[]
 }
@@ -298,6 +301,7 @@ model Goal {
   fitnessPlan FitnessPlan?
   milestones  GoalMilestone[]
   tasks       Task[]
+  trainingPlans TrainingPlan[]
 
   @@index([userId])
 }
@@ -429,6 +433,79 @@ model FitnessPlanDay {
 
   @@index([fitnessPlanId])
   @@index([userId])
+}
+
+// ─── Training log ────────────────────────────────────────────────────────────
+
+// A plan of any kind of training: workouts the user builds from blocks, laid out as sessions over a number of weeks.
+// The shapes of the Json columns are in services/training.ts.
+model TrainingPlan {
+  id        String   @id @default(uuid())
+  title     String
+  startDate DateTime @db.Date // the Monday of week 1
+  weeks     Int
+  status    String   @default("ACTIVE") // "ACTIVE" | "DONE"
+  settings  Json     @default("{}") // lighter weeks, week notes, paces, food
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  goalId String?
+  goal   Goal?   @relation(fields: [goalId], references: [id], onDelete: SetNull)
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  workouts TrainingWorkout[]
+  sessions TrainingSession[]
+
+  @@index([userId])
+}
+
+model TrainingWorkout {
+  id         String    @id @default(uuid())
+  name       String
+  position   Int       @default(0)
+  hard       Boolean   @default(false) // kept apart from other hard sessions when a week is rearranged
+  days       Int[] // usual days, 0 = Monday
+  kcal       Int? // extra food on the day
+  blocks     Json      @default("[]") // what is done and logged
+  archivedAt DateTime? // removed, but sessions were logged with it
+
+  planId String
+  plan   TrainingPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  sessions TrainingSession[]
+
+  @@index([planId])
+  @@index([userId])
+}
+
+model TrainingSession {
+  id      String    @id @default(uuid())
+  week    Int // 1 = the plan's first week
+  date    DateTime? @db.Date // null = skipped that week
+  name    String? // instead of the workout's name
+  note    String? // what to do
+  blocks  Json? // for a session without a workout
+  targets Json      @default("{}") // this session's own targets, by block id
+  log     Json      @default("{}") // what was done, by block id
+  comment String?
+  doneAt  DateTime?
+
+  planId String
+  plan   TrainingPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  workoutId String?
+  workout   TrainingWorkout? @relation(fields: [workoutId], references: [id], onDelete: SetNull)
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@index([planId])
+  @@index([userId, date])
 }
 
 // ─── Notes ───────────────────────────────────────────────────────────────────

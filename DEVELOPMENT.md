@@ -138,6 +138,7 @@ All feature work is on `feature/life-hub-expansion`. **Never merge or push direc
 - Pages `/planner/today`, `/planner/plan` (week, all tasks and done) and `/planner/areas`.
 - Goal progress has one source, `backend/src/services/goalProgress.ts`: the measured value when there is a target, otherwise tasks done. Every goal the API returns carries it as `progress`; pages show that and don't compute their own.
 - Tasks are changed through `usePlanner()`: changes show at once, roll back when they don't save, and offer Undo through `showNotice()`. `openTask()` opens the task window from any page (also `N`). `lib/taskText.ts` reads a day at the end of a new task ("call mum tomorrow").
+- Training log (`/planner/training`): models `TrainingPlan`, `TrainingWorkout`, `TrainingSession`, routes under `/api/training`. A workout is a list of parts (an exercise in sets, a number or a time), so any sport fits. Targets, paces, lighter weeks and the fitting of a week into free days are worked out in `backend/src/services/training.ts` only. It holds health data, so it needs the same consent as Fitness. `FitnessPlan` is older and unused by the app.
 - Assistant tools in `frontend/src/mcp/tools/planner.ts`. Tasks are written directly, without the approval step habits and fitness have.
 - In preview: only the emails in the backend's `PLANNER_ACCESS` (comma-separated, `*` = everyone) have it; unset = nobody.
   They turn it on in Settings → Your Hive. Everyone else sees no menu, no switch and no tools. The dev environment sets `*`.

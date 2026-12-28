@@ -89,4 +89,40 @@ for (const [title, inDays, rest, done] of plannerTasks) {
   const t = await post("/planner/tasks", { title, date: inDays === null ? null : d(-inDays), ...rest });
   if (done) await fetch(`${API}/planner/tasks/${t.id}`, { method: "PATCH", headers: H, body: JSON.stringify({ done: true }) });
 }
+// Training: a plan in its third week, with the first two logged.
+const monday = new Date(Date.now() - (((new Date().getDay() + 6) % 7) + 14) * 864e5).toISOString().slice(0, 10);
+const lift = (name, sets, min, max, start, rest) => ({ type: "sets", name, sets, min, max, start, hint: rest });
+const run = (target, step) => [
+  { type: "number", name: "Distance", unit: "km", target, step, total: true }, { type: "time", name: "Time" },
+  { type: "number", name: "Average heart rate", unit: "bpm" }, { type: "number", name: "Effort", unit: "of 10" },
+];
+let plan = await post("/training/plans", {
+  title: "10 km race and strength", startDate: monday, weeks: 12, goalId: race.id,
+  settings: { pace: { km: 5, seconds: 1680, goal: 340 }, weeks: { 6: { label: "Lighter week", light: true }, 12: { label: "Race week" } } },
+  workouts: [
+    { name: "Upper body", days: [0], blocks: [lift("Bench press", 3, 6, 10, 40, "2 min rest"), lift("Row", 3, 8, 12, 35, "2 min rest"), { ...lift("Pull-up", 3, 4, 8, 0, "2 min rest"), bodyweight: true }] },
+    { name: "Easy run", days: [1], blocks: run(4, 0.2) },
+    { name: "Legs", days: [3], hard: true, blocks: [lift("Squat", 3, 5, 8, 50, "3 min rest"), lift("Calf raise", 3, 10, 15, 30, "90 s rest")] },
+    { name: "Long run", days: [6], hard: true, blocks: run(6, 0.4) },
+  ],
+});
+const change = async (path, body) => {
+  const r = await fetch(API + path, { method: "PATCH", headers: H, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(`${path} ${r.status} ${await r.text()}`);
+  return r.json();
+};
+for (const { id } of plan.sessions.filter((s) => s.week <= 2)) {
+  // Targets follow from what is logged before, so read them again each time.
+  const s = plan.sessions.find((x) => x.id === id);
+  const { blocks } = plan.workouts.find((w) => w.id === s.workoutId);
+  const log = {};
+  for (const b of blocks) {
+    const t = s.targets[b.id];
+    if (b.type === "sets") log[b.id] = { kg: t.kg, reps: Array(t.sets).fill(t.reps + 1) };
+    else if (b.unit === "km") log[b.id] = { value: t.value };
+    else if (b.type === "time") log[b.id] = { value: Math.round(s.targets[blocks[0].id].value * 375) };
+    else log[b.id] = { value: b.unit === "bpm" ? 146 : 4 };
+  }
+  plan = await change(`/training/sessions/${id}`, { log });
+}
 console.log("SEEDED");

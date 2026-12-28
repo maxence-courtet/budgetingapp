@@ -7,12 +7,15 @@ import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { localISO } from "@/lib/date";
 import { addDays } from "@/lib/habitStats";
 import { isInbox, mondayOf, relativeDay, showDay, Task, taskParent } from "@/lib/planner";
+import type { PlannedSession } from "@/lib/training";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { LoadFailed } from "@/components/ui/LoadFailed";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Section } from "@/components/planner/Section";
 import { TaskCheck, TaskRow } from "@/components/planner/TaskRow";
 import { openTask } from "@/components/planner/NewTask";
+import { Tick } from "@/components/planner/Tick";
+import { useSessions } from "@/components/training/useSessions";
 import { usePlanner, Planner } from "@/components/planner/usePlanner";
 
 const VIEWS = [
@@ -79,6 +82,8 @@ function Week({ planner }: { planner: Planner }) {
   /** The task being dragged, and the day (or "none") it is over. */
   const [dragged, setDragged] = useState<Task | null>(null);
   const [over, setOver] = useState<string | null>(null);
+  const training = useSessions(monday, addDays(monday, 6), planner.setError);
+  const [draggedSession, setDraggedSession] = useState<PlannedSession | null>(null);
 
   useEffect(() => {
     loadDone({ from: monday, to: addDays(monday, 6) });
@@ -91,6 +96,11 @@ function Week({ planner }: { planner: Planner }) {
     return () => window.removeEventListener("keydown", cancel);
   }, [picked]);
 
+  const endDrag = () => {
+    setDragged(null);
+    setDraggedSession(null);
+    setOver(null);
+  };
   const drag = (t: Task) => ({
     draggable: !t.completedAt,
     onDragStart: (e: React.DragEvent) => {
@@ -99,14 +109,23 @@ function Week({ planner }: { planner: Planner }) {
       setPicked(null);
       setDragged(t);
     },
-    onDragEnd: () => {
-      setDragged(null);
-      setOver(null);
+    onDragEnd: endDrag,
+  });
+  const dragSession = (s: PlannedSession) => ({
+    draggable: !s.done,
+    onDragStart: (e: React.DragEvent) => {
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", s.name);
+      setPicked(null);
+      setDraggedSession(s);
     },
+    onDragEnd: endDrag,
   });
   /** Somewhere a task can be dropped: a day from today on, or null for no day. */
   const drop = (day: string | null) => {
-    if (!dragged || dragged.date === day || (day && day < today)) return {};
+    // A session belongs to a day of its plan; it is skipped on the Training page, not here.
+    const from = dragged ? dragged.date : draggedSession?.date;
+    if ((!dragged && !(draggedSession && day)) || from === day || (day && day < today)) return {};
     const here = day ?? "none";
     return {
       onDragOver: (e: React.DragEvent) => {
@@ -118,9 +137,9 @@ function Week({ planner }: { planner: Planner }) {
       },
       onDrop: (e: React.DragEvent) => {
         e.preventDefault();
-        move(dragged, day);
-        setDragged(null);
-        setOver(null);
+        if (dragged) move(dragged, day);
+        else if (draggedSession && day) training.move(draggedSession, day);
+        endDrag();
       },
     };
   };
@@ -151,6 +170,15 @@ function Week({ planner }: { planner: Planner }) {
                 <span className="text-xs text-muted">{showDay(d, { weekday: "short" })}</span>
               </header>
               <ul>
+                {training.sessions.filter((s) => s.date === d).map((s) => (
+                  <li key={s.id} {...dragSession(s)} className={`flex gap-2 py-2 border-t border-line ${s.done ? "" : "cursor-grab"} ${draggedSession?.id === s.id ? "opacity-40" : ""}`}>
+                    <Tick done={s.done} name={s.name} onToggle={(done) => training.toggle(s, done)} />
+                    <Link href={`/planner/training?plan=${s.planId}&session=${s.id}`} draggable={false} className="min-w-0 text-sm leading-snug">
+                      <span className={`block break-words ${s.done ? "line-through text-faint" : "text-fg"}`}>{s.name}</span>
+                      <span className="block text-xs text-muted">{s.summary}</span>
+                    </Link>
+                  </li>
+                ))}
                 {tasks.filter((t) => t.date === d).map((t) => (
                   <li key={t.id} {...drag(t)} className={`flex gap-2 py-2 border-t border-line ${t.completedAt ? "" : "cursor-grab"} ${dragged?.id === t.id ? "opacity-40" : ""}`}>
                     <TaskCheck task={t} onToggle={(done) => toggle(t, done)} />
