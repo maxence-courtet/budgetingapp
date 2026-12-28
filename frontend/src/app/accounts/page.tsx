@@ -126,7 +126,7 @@ export default function AccountsPage() {
   };
 
   if (loading) {
-    return <LoadingState message="Loading accounts..." />;
+    return <LoadingState message="Loading accounts…" />;
   }
 
   return (

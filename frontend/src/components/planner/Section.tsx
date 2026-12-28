@@ -5,7 +5,7 @@ export function Section({ title, side, children, className = "" }: { title: stri
   return (
     <section className={`min-w-0 ${className}`}>
       <div className="flex items-baseline justify-between gap-3 pb-2 border-b border-fg">
-        <h2 className="text-[15px] font-semibold text-fg">{title}</h2>
+        <h2 className="text-base font-semibold text-fg">{title}</h2>
         {side && <div className="text-xs text-muted shrink-0">{side}</div>}
       </div>
       {children}

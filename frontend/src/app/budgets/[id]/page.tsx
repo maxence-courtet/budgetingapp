@@ -370,7 +370,7 @@ export default function BudgetDetailPage({
   };
 
   if (loading) {
-    return <LoadingState message="Loading budget template..." />;
+    return <LoadingState message="Loading budget template…" />;
   }
 
   if (!budget) {

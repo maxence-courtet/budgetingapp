@@ -2,7 +2,7 @@ interface Props {
   message?: string;
 }
 
-export function LoadingState({ message = "Loading..." }: Props) {
+export function LoadingState({ message = "Loading…" }: Props) {
   return (
     <div
       role="status"

@@ -94,7 +94,7 @@ export default function MonthDetailPage({ params }: { params: Promise<{ id: stri
   };
 
   if (loading) {
-    return <LoadingState message="Loading month..." />;
+    return <LoadingState message="Loading month…" />;
   }
 
   if (!month) {

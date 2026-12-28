@@ -205,7 +205,7 @@ export default function GoalsPage() {
       ? goals
       : goals.filter((g) => g.status === statusFilter);
 
-  if (loading) return <LoadingState message="Loading goals..." />;
+  if (loading) return <LoadingState message="Loading goals…" />;
 
   const openCreate = () => {
     resetForm();

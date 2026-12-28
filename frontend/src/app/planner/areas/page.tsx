@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { Plus } from "lucide-react";
 import {
   createArea, createProject, deleteArea, deleteProject, getAreas, getPlannerGoals, getProjects, setGoalArea, updateArea, updateProject,
 } from "@/lib/api";
 import { Area, PlannerGoal, Project, PROJECT_STATUSES, ProjectStatus } from "@/lib/planner";
+import { goalFigure } from "@/lib/goals";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { LoadFailed } from "@/components/ui/LoadFailed";
@@ -14,8 +16,8 @@ import { Section } from "@/components/planner/Section";
 import { failure } from "@/components/planner/usePlanner";
 import { FIELD, LABEL, PRIMARY, SECONDARY } from "@/components/planner/TaskEditor";
 
-/** What the form at the top is editing; no id = a new one. */
-type Editing = { kind: "area"; item: Partial<Area> } | { kind: "project"; item: Partial<Project> } | null;
+/** What the form at the top is editing; no id = a new one. A goal is made and edited on Goals: only its area is set here. */
+type Editing = { kind: "goal"; item: PlannerGoal } | { kind: "area"; item: Partial<Area> } | { kind: "project"; item: Partial<Project> } | null;
 
 export default function AreasPage() {
   const [areas, setAreas] = useState<Area[]>([]);
@@ -52,7 +54,7 @@ export default function AreasPage() {
   }, [load]);
   useEffect(start, [start]);
 
-  if (loading) return <LoadingState message="Loading your areas..." />;
+  if (loading) return <LoadingState message="Loading your areas…" />;
 
   if (failed) return <LoadFailed what="Your areas" onRetry={() => { setLoading(true); setFailed(false); start(); }} />;
 
@@ -65,7 +67,7 @@ export default function AreasPage() {
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-[26px] font-semibold tracking-tight text-fg mr-auto">Areas and projects</h1>
         <button type="button" onClick={() => setEditing({ kind: "area", item: {} })} className={`${SECONDARY} flex items-center gap-1.5`}><Plus size={16} aria-hidden="true" /> Area</button>
-        <button type="button" onClick={() => setEditing({ kind: "project", item: {} })} className={`${PRIMARY} flex items-center gap-1.5`}><Plus size={16} aria-hidden="true" /> Project</button>
+        <button type="button" onClick={() => setEditing({ kind: "project", item: {} })} className={`${SECONDARY} flex items-center gap-1.5`}><Plus size={16} aria-hidden="true" /> Project</button>
       </div>
       {error && <ErrorBanner message={error} onDismiss={() => setError("")} />}
       {editing && (
@@ -91,12 +93,12 @@ export default function AreasPage() {
               )}
               <ul>
                 {goals.filter(mine).map((g) => (
-                  <li key={g.id} className="flex items-center gap-3 py-2 border-b border-line text-sm">
-                    <span className="flex-1 min-w-0 truncate">{g.title} <span className="text-xs text-muted">Goal</span></span>
-                    <select aria-label={`Area of ${g.title}`} value={area?.id ?? ""} onChange={(e) => run(() => setGoalArea(g.id, e.target.value || null))} className="h-8 max-w-36 rounded-md border border-line bg-surface px-2 text-xs text-muted">
-                      <option value="">No area</option>
-                      {areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-                    </select>
+                  <li key={g.id} className="border-b border-line">
+                    <button type="button" onClick={() => setEditing({ kind: "goal", item: g })} className="w-full flex items-baseline gap-3 py-2.5 text-left text-sm hover:bg-surface-2">
+                      <span className="flex-1 min-w-0 break-words text-fg">{g.title}</span>
+                      <span className="text-xs text-muted">{goalFigure(g)}</span>
+                      <span className="w-10 text-right text-xs font-medium">Goal</span>
+                    </button>
                   </li>
                 ))}
                 {its.map((p) => (
@@ -126,17 +128,18 @@ function Editor({ editing, areas, run, onClose }: { editing: NonNullable<Editing
   const area = kind === "area" ? editing.item : {};
   const project = kind === "project" ? editing.item : {};
   const id = editing.item.id;
-  const [name, setName] = useState(editing.item.name ?? "");
+  const [name, setName] = useState(kind === "goal" ? editing.item.title : editing.item.name ?? "");
   const [currentState, setCurrentState] = useState(area.currentState ?? "");
   const [idealState, setIdealState] = useState(area.idealState ?? "");
   const [description, setDescription] = useState(project.description ?? "");
   const [status, setStatus] = useState<ProjectStatus>(project.status ?? "NOW");
-  const [areaId, setAreaId] = useState(project.areaId ?? "");
+  const [areaId, setAreaId] = useState((kind === "goal" ? editing.item.areaId : project.areaId) ?? "");
   const [confirming, setConfirming] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     const ok = await run(() => {
+      if (kind === "goal") return setGoalArea(editing.item.id, areaId || null);
       if (kind === "area") {
         const data = { name, currentState: currentState || null, idealState: idealState || null };
         return id ? updateArea(id, data) : createArea(data);
@@ -147,14 +150,30 @@ function Editor({ editing, areas, run, onClose }: { editing: NonNullable<Editing
     if (ok) onClose();
   }
 
+  const areaField = (
+    <div>
+      <label htmlFor="planner-area" className={LABEL}>Area</label>
+      <select id="planner-area" value={areaId} onChange={(e) => setAreaId(e.target.value)} className={FIELD}>
+        <option value="">No area</option>
+        {areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+      </select>
+    </div>
+  );
+
   return (
     <form onSubmit={submit} className="max-w-2xl rounded-xl border border-line bg-surface p-5 space-y-4">
       <h2 className="font-semibold">{id ? "Edit" : "New"} {kind}</h2>
-      <div>
-        <label htmlFor="planner-name" className={LABEL}>Name</label>
-        <input id="planner-name" autoFocus required maxLength={kind === "area" ? 80 : 120} value={name} onChange={(e) => setName(e.target.value)} className={FIELD} />
-      </div>
-      {kind === "area" ? (
+      {kind === "goal" ? (
+        <p className="text-sm text-fg">{name}</p>
+      ) : (
+        <div>
+          <label htmlFor="planner-name" className={LABEL}>Name</label>
+          <input id="planner-name" autoFocus required maxLength={kind === "area" ? 80 : 120} value={name} onChange={(e) => setName(e.target.value)} className={FIELD} />
+        </div>
+      )}
+      {kind === "goal" ? (
+        areaField
+      ) : kind === "area" ? (
         <div className="grid sm:grid-cols-2 gap-4">
           <div>
             <label htmlFor="planner-now" className={LABEL}>How it is now</label>
@@ -177,13 +196,7 @@ function Editor({ editing, areas, run, onClose }: { editing: NonNullable<Editing
               {PROJECT_STATUSES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
             </select>
           </div>
-          <div>
-            <label htmlFor="planner-area" className={LABEL}>Area</label>
-            <select id="planner-area" value={areaId} onChange={(e) => setAreaId(e.target.value)} className={FIELD}>
-              <option value="">No area</option>
-              {areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-            </select>
-          </div>
+          {areaField}
         </div>
       )}
       <div className="flex items-center gap-3">
@@ -196,9 +209,10 @@ function Editor({ editing, areas, run, onClose }: { editing: NonNullable<Editing
           />
         ) : (
           <>
-            <button type="submit" disabled={!name.trim()} className={PRIMARY}>Save</button>
+            <button type="submit" disabled={!name.trim()} className={PRIMARY}>Save {kind}</button>
             <button type="button" onClick={onClose} className={SECONDARY}>Cancel</button>
-            {id && <button type="button" onClick={() => setConfirming(true)} className="ml-auto text-sm text-muted hover:text-loss">Delete</button>}
+            {kind === "goal" && <Link href="/goals" className="ml-auto text-sm text-muted underline underline-offset-4 hover:text-fg">Open Goals</Link>}
+            {id && kind !== "goal" && <button type="button" onClick={() => setConfirming(true)} className="ml-auto text-sm text-muted hover:text-loss">Delete</button>}
           </>
         )}
       </div>

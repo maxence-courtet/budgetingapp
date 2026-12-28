@@ -116,7 +116,7 @@ export default function InvestmentsPage() {
   }, [loadPortfolio]);
 
   if (loading) {
-    return <LoadingState message="Loading portfolio..." />;
+    return <LoadingState message="Loading portfolio…" />;
   }
 
   const allUnpriced = !!summary && summary.holdingsCount > 0 && summary.unpricedCount === summary.holdingsCount;

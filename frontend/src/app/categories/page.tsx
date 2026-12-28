@@ -100,7 +100,7 @@ export default function CategoriesPage() {
   };
 
   if (loading) {
-    return <LoadingState message="Loading categories..." />;
+    return <LoadingState message="Loading categories…" />;
   }
 
   return (

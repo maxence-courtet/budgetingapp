@@ -199,7 +199,7 @@ function NotesView() {
     }
   };
 
-  if (loading) return <LoadingState message="Loading notes..." />;
+  if (loading) return <LoadingState message="Loading notes…" />;
 
   const openCreate = () => {
     resetCreateForm();

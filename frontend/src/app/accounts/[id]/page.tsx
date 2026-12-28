@@ -57,7 +57,7 @@ export default function AccountDetail({
   }, [load]);
 
   if (loading) {
-    return <LoadingState message="Loading account..." />;
+    return <LoadingState message="Loading account…" />;
   }
 
   if (!account) {

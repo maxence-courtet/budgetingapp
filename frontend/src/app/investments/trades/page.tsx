@@ -501,7 +501,7 @@ export default function TradesPage() {
 
   // ── Render ────────────────────────────────────────────────────────────────
 
-  if (loading) return <LoadingState message="Loading trades..." />;
+  if (loading) return <LoadingState message="Loading trades…" />;
 
   return (
     <div className="space-y-5">

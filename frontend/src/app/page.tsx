@@ -114,7 +114,7 @@ export default function Dashboard() {
     }
   }
 
-  if (loading) return <LoadingState message="Loading dashboard..." />;
+  if (loading) return <LoadingState message="Loading dashboard…" />;
 
   const cashTotal = accounts.reduce((sum, a) => sum + (a.balance ?? 0), 0);
   // Same figure as the chart's latest point: cash plus investments.

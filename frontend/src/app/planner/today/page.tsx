@@ -39,7 +39,7 @@ export default function TodayPage() {
   const [picked, setPicked] = useState<string | null>(null);
   const today = localISO();
 
-  if (loading) return <LoadingState message="Loading your day..." />;
+  if (loading) return <LoadingState message="Loading your day…" />;
   if (failed) return <LoadFailed what="Your day" onRetry={retry} />;
 
   const words = readTask(text, today);
@@ -174,7 +174,7 @@ function Habits({ today, onError }: { today: string; onError: (message: string) 
                         aria-pressed={on.has(d)}
                         aria-label={`${h.name}, ${when}`}
                         title={showDay(d)}
-                        className={`block h-4 rounded-[3px] hover:ring-1 hover:ring-fg ${d === today ? "ring-1 ring-line-strong" : ""} ${on.has(d) ? "bg-[#00b894]" : "bg-surface-2"}`}
+                        className={`block h-4 rounded-[3px] hover:ring-1 hover:ring-fg ${d === today ? "ring-1 ring-line-strong" : ""} ${on.has(d) ? "bg-accent" : "bg-surface-2"}`}
                       />
                     );
                   })}

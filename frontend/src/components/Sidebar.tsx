@@ -162,7 +162,7 @@ function NavGroup({ label, items, pathname }: { label: string; items: NavItem[];
   const id = `nav-${label.toLowerCase().replace(/\s+/g, "-")}`;
   return (
     <div className="mt-5">
-      <h2 id={id} className="px-3 mb-1.5 font-mono text-[11px] uppercase tracking-[0.08em] text-faint">
+      <h2 id={id} className="px-3 mb-1.5 text-xs font-medium text-faint">
         {label}
       </h2>
       <ul role="list" aria-labelledby={id} className="space-y-0.5">

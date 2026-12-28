@@ -84,7 +84,7 @@ export default function MonthsPage() {
   };
 
   if (loading) {
-    return <LoadingState message="Loading months..." />;
+    return <LoadingState message="Loading months…" />;
   }
 
   const byYear = months.reduce<Record<number, MonthData[]>>((acc, m) => {

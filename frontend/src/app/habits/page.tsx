@@ -267,7 +267,7 @@ export default function HabitsPage() {
     }
   };
 
-  if (loading) return <LoadingState message="Loading habits..." />;
+  if (loading) return <LoadingState message="Loading habits…" />;
 
   const gridCols = `2.25rem minmax(7rem, 1fr) 3.75rem repeat(${GRID_DAYS}, 1.375rem) 2.5rem 1.75rem`;
 

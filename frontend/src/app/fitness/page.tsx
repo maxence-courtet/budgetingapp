@@ -220,7 +220,7 @@ export default function FitnessPage() {
     if (sorted[1]) previousByType[t] = sorted[1];
   }
 
-  if (loading) return <LoadingState message="Loading fitness data..." />;
+  if (loading) return <LoadingState message="Loading fitness data…" />;
 
   const openLog = () => { resetForm(); setShowLog(true); };
   const inputCls =

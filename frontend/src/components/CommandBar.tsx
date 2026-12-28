@@ -187,7 +187,7 @@ export function CommandBar() {
           aria-controls="command-results"
           aria-activedescendant={showList ? `cmd-${results[active]?.id}` : undefined}
           autoComplete="off"
-          placeholder="Search, jump to a page or do something…"
+          placeholder="Search or add"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);

@@ -45,7 +45,7 @@ const labelClass = "block text-xs font-medium text-muted mb-1";
 
 export default function SearchPageWrapper() {
   return (
-    <Suspense fallback={<LoadingState message="Loading search..." />}>
+    <Suspense fallback={<LoadingState message="Loading search…" />}>
       <SearchPage />
     </Suspense>
   );
@@ -342,7 +342,7 @@ function SearchPage() {
 
       {/* Results */}
       {loading ? (
-        <LoadingState message="Searching..." />
+        <LoadingState message="Searching…" />
       ) : searched ? (
         <section aria-labelledby="results-heading">
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-1 mb-2">

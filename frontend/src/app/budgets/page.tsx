@@ -69,7 +69,7 @@ export default function BudgetsPage() {
   };
 
   if (loading) {
-    return <LoadingState message="Loading budget templates..." />;
+    return <LoadingState message="Loading budget templates…" />;
   }
 
   return (

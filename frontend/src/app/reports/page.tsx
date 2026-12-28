@@ -116,7 +116,7 @@ export default function ReportsPage() {
           aria-labelledby="tab-accounts"
         >
           {accountLoading ? (
-            <LoadingState message="Loading..." />
+            <LoadingState message="Loading…" />
           ) : accountData.length === 0 ? (
             <div className="bg-surface rounded-2xl border border-line p-6 text-center">
               <p className="text-muted">No account data available.</p>
@@ -144,7 +144,7 @@ export default function ReportsPage() {
           />
 
           {monthlyLoading && !monthlyData ? (
-            <LoadingState message="Loading..." />
+            <LoadingState message="Loading…" />
           ) : !monthlyData ? (
             <div className="bg-surface rounded-2xl border border-line p-6 text-center">
               <p className="text-muted">Select a month to view its summary.</p>

@@ -23,7 +23,7 @@ const VIEWS = [
 
 export default function PlanPage() {
   return (
-    <Suspense fallback={<LoadingState message="Loading your plan..." />}>
+    <Suspense fallback={<LoadingState message="Loading your plan…" />}>
       <Plan />
     </Suspense>
   );
@@ -34,7 +34,7 @@ function Plan() {
   const asked = useSearchParams().get("view");
   const view = VIEWS.some((v) => v.id === asked) ? asked : "week";
 
-  if (planner.loading) return <LoadingState message="Loading your plan..." />;
+  if (planner.loading) return <LoadingState message="Loading your plan…" />;
   if (planner.failed) return <LoadFailed what="Your plan" onRetry={planner.retry} />;
   return (
     <div className="space-y-8">
@@ -154,7 +154,7 @@ function Week({ planner }: { planner: Planner }) {
                 {tasks.filter((t) => t.date === d).map((t) => (
                   <li key={t.id} {...drag(t)} className={`flex gap-2 py-2 border-t border-line ${t.completedAt ? "" : "cursor-grab"} ${dragged?.id === t.id ? "opacity-40" : ""}`}>
                     <TaskCheck task={t} onToggle={(done) => toggle(t, done)} />
-                    <button type="button" onClick={() => openTask(t)} className="min-w-0 text-left text-[13px] leading-snug">
+                    <button type="button" onClick={() => openTask(t)} className="min-w-0 text-left text-sm leading-snug">
                       <span className={`block break-words ${t.completedAt ? "line-through text-faint" : t.date! < today ? "text-loss" : "text-fg"}`}>{t.title}</span>
                       <span className="block text-xs text-muted break-words">{taskParent(t)}</span>
                     </button>
@@ -162,7 +162,7 @@ function Week({ planner }: { planner: Planner }) {
                 ))}
               </ul>
               {picked ? (
-                d >= today && <button type="button" onClick={() => place(d)} className="mt-auto h-9 rounded-md bg-[#1b64be] text-white text-xs font-medium hover:opacity-85">Move to {showDay(d, { weekday: "short", day: "numeric" })}</button>
+                d >= today && <button type="button" onClick={() => place(d)} className="mt-auto h-9 rounded-md border border-line-strong text-xs font-medium text-fg hover:border-fg hover:bg-surface">Move to {showDay(d, { weekday: "short", day: "numeric" })}</button>
               ) : (
                 <button
                   type="button"
@@ -227,7 +227,7 @@ function Done({ planner }: { planner: Planner }) {
     const day = localISO(new Date(t.completedAt!));
     byDay.set(day, [...(byDay.get(day) ?? []), t]);
   }
-  if (!byDay.size) return loaded ? <p className="text-sm text-muted">No finished tasks yet. Tick one and it is kept here.</p> : <LoadingState message="Loading finished tasks..." />;
+  if (!byDay.size) return loaded ? <p className="text-sm text-muted">No finished tasks yet. Tick one and it is kept here.</p> : <LoadingState message="Loading finished tasks…" />;
   return (
     <div className="space-y-10">
       {[...byDay].map(([day, list]) => (
