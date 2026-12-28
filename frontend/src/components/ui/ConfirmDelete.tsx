@@ -9,12 +9,14 @@ export function ConfirmDelete({ label = "Delete this item?", onConfirm, onCancel
     <div className="flex items-center justify-end gap-2">
       <span className="text-xs text-muted">{label}</span>
       <button
+        type="button"
         onClick={onConfirm}
         className="px-3 h-9 sm:h-7 text-xs font-medium bg-red-600 text-white rounded-xl hover:bg-red-700 transition-colors"
       >
         Confirm
       </button>
       <button
+        type="button"
         onClick={onCancel}
         className="px-3 h-9 sm:h-7 text-xs font-medium border border-line-strong text-fg-2 rounded-xl hover:bg-surface-2 transition-colors"
       >

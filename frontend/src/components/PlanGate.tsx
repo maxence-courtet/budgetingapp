@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Lock, Sparkles, HeartPulse } from "lucide-react";
 import { usePreferences } from "@/components/PreferencesProvider";
-import { lifeItems, moneyItems, matchesPath } from "@/lib/nav";
+import { lifeItems, moneyItems, plannerItems, matchesPath, PREVIEW_MODULES } from "@/lib/nav";
 import { PLAN_NAMES, PlanId } from "@/lib/plans";
 
 /** A small "Plus" / "Pro" chip for things the user's plan doesn't include. */
@@ -45,7 +45,7 @@ export function UpgradeCard({ title, text, plan = "PLUS", compact }: { title: st
   );
 }
 
-const ITEMS = [...moneyItems, ...lifeItems].filter((i) => i.module);
+const ITEMS = [...moneyItems, ...lifeItems, ...plannerItems].filter((i) => i.module);
 
 /** Explicit consent before the Fitness module stores health data (nFADP art. 6(7), GDPR art. 9(2)(a)). */
 function HealthConsent() {
@@ -145,6 +145,7 @@ export function PlanGate({ children }: { children: React.ReactNode }) {
   if (!entitlements.access && !pathname.startsWith("/settings")) return <AccessEnded />;
   const item = ITEMS.find((i) => matchesPath(i, pathname) || pathname.startsWith(`${i.href}/`));
   if (item?.module && !canUse(item.module)) {
+    if (PREVIEW_MODULES.includes(item.module)) return <h1 className="text-[24px] sm:text-[28px] font-semibold tracking-tight text-fg">Page not found</h1>;
     return (
       <div className="max-w-2xl">
         <h1 className="text-[24px] sm:text-[28px] font-semibold tracking-tight text-fg mb-5">{item.label}</h1>

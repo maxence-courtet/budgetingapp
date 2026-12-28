@@ -11,14 +11,14 @@ import { HiveMark } from "@/components/HiveLogo";
 import { PlanChip } from "@/components/PlanGate";
 import { MODULE_PLAN, PLAN_NAMES } from "@/lib/plans";
 import { usePreferences } from "@/components/PreferencesProvider";
-import { ALL_MODULES, ModuleId, moduleItems } from "@/lib/nav";
+import { ALL_MODULES, ModuleId, moduleItems, PREVIEW_MODULES } from "@/lib/nav";
 
 const STEPS = ["welcome", "choose"] as const;
 
 const PRESETS: { id: string; label: string; hint: string; modules: ModuleId[] }[] = [
   { id: "money", label: "Just money", hint: "Accounts, transactions and reports", modules: [] },
   { id: "invest", label: "Money & investing", hint: "Adds your portfolio", modules: ["investments"] },
-  { id: "all", label: "Everything", hint: "Money plus habits, fitness, goals…", modules: ALL_MODULES },
+  { id: "all", label: "Everything", hint: "Money plus habits, fitness, goals…", modules: ALL_MODULES.filter((m) => !PREVIEW_MODULES.includes(m)) },
 ];
 
 /**
@@ -161,7 +161,7 @@ export function Welcome() {
                       <Lock size={12} aria-hidden="true" /> Always on
                     </span>
                   </li>
-                  {moduleItems.map(({ module, label, icon: Icon, description }) => {
+                  {moduleItems.filter((i) => !PREVIEW_MODULES.includes(i.module!)).map(({ module, label, icon: Icon, description }) => {
                     const on = modules.includes(module!);
                     return (
                       <li key={module}>

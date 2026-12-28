@@ -13,13 +13,17 @@ const mcpHandler = createMcpHandler(() => createHiveMcpServer(), { legacy: "stat
 const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api").replace(/\/$/, "");
 
 /** What the user's plan allows; assistants need a plan with MCP, personal tokens a plan with tokens. */
-async function planAllows(token: string, viaApiKey: boolean): Promise<string | null> {
+async function checkPlan(token: string, viaApiKey: boolean): Promise<{ denied: string } | { modules: string[] }> {
   const res = await fetch(`${API_BASE}/me`, { headers: { Authorization: `Bearer ${token}` } });
-  if (!res.ok) return "Could not check your Hive plan";
+  if (!res.ok) return { denied: "Could not check your Hive plan" };
   const me = await res.json();
-  if (!me.entitlements?.mcp) return "Connecting an AI assistant needs an active Hive trial or plan. Choose a plan in Settings.";
-  if (viaApiKey && !me.entitlements?.apiTokens) return "Personal access tokens are part of Hive Pro. Sign in with Hive from your assistant instead.";
-  return null;
+  if (!me.entitlements?.mcp) {
+    return { denied: "Connecting an AI assistant needs an active Hive trial or plan. Choose a plan in Settings." };
+  }
+  if (viaApiKey && !me.entitlements?.apiTokens) {
+    return { denied: "Personal access tokens are part of Hive Pro. Sign in with Hive from your assistant instead." };
+  }
+  return { modules: me.entitlements.modules ?? [] };
 }
 
 function planRequired(message: string) {
@@ -36,9 +40,9 @@ async function serveAs(request: Request, userId: string, viaApiKey = false): Pro
   const { token } = await auth.api.signJWT({
     body: { payload: { sub: user.id, email: user.email, emailVerified: user.emailVerified, name: user.name } },
   });
-  const denied = await planAllows(token, viaApiKey);
-  if (denied) return planRequired(denied);
-  return withBackendToken(token, () => mcpHandler.fetch(request));
+  const plan = await checkPlan(token, viaApiKey);
+  if ("denied" in plan) return planRequired(plan.denied);
+  return withBackendToken(token, plan.modules, () => mcpHandler.fetch(request));
 }
 
 function unauthorized(message: string) {

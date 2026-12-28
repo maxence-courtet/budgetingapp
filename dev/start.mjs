@@ -85,6 +85,7 @@ try {
     DATABASE_URL,
     PORT: "3001",
     BETTER_AUTH_URL: "http://localhost:3000",
+    PLANNER_ACCESS: "*",
   });
   await waitFor("http://localhost:3001/api/health");
 

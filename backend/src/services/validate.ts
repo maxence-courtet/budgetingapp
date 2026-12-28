@@ -79,6 +79,7 @@ export const TRANSACTION_TYPES = ["INCOME", "SPENDING", "TRANSFER"] as const;
 export const TRANSACTION_STATUSES = ["PLANNED", "PAID", "PENDING", "SKIPPED"] as const;
 export const GOAL_TYPES = ["FINANCIAL", "HABIT", "FITNESS", "PERSONAL"] as const;
 export const GOAL_STATUSES = ["ACTIVE", "COMPLETED", "ABANDONED"] as const;
+export const PROJECT_STATUSES = ["NOW", "NEXT", "LATER", "DONE"] as const;
 export const ACCOUNT_TYPES = ["checking", "savings", "credit card", "cash", "investment"] as const;
 
 /** Account types are stored lowercase ("credit card"); older data used upper case with underscores. */

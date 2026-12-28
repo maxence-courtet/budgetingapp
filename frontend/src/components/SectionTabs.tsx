@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { usePreferences } from "@/components/PreferencesProvider";
-import { moneyItems, lifeItems, isEnabled, matchesPath } from "@/lib/nav";
+import { moneyItems, lifeItems, plannerItems, isEnabled, matchesPath } from "@/lib/nav";
 
 /**
  * The pages of the current section (Money or Life) as tabs. On phones these replace the sidebar;
@@ -16,6 +16,7 @@ export function SectionTabs() {
   for (const [section, items, desktop] of [
     ["Money", moneyItems, true],
     ["Life", lifeItems, false],
+    ["Planner", plannerItems, false],
   ] as const) {
     const visible = items.filter((i) => isEnabled(i, modules));
     // Detail pages (a month, an account) keep their own back links instead.

@@ -133,6 +133,13 @@ All feature work is on `feature/life-hub-expansion`. **Never merge or push direc
 - Sign-up records the accepted terms version. Website has `/legal/terms`, `/legal/privacy`, `/legal/notice` (operator details in `website/src/lib/company.ts`) and the `/connect` guide.
 - Architecture, compliance checklist and strategy docs: [docs/](docs/README.md).
 
+### Phase 11 — Planner (preview)
+- Models `Area`, `Project`, `Task`; goals can belong to an area. Routes under `/api/planner` (`backend/src/routes/planner.ts`).
+- Pages `/planner/today`, `/planner/plan` (week and all tasks) and `/planner/areas`.
+- Assistant tools in `frontend/src/mcp/tools/planner.ts`. Tasks are written directly, without the approval step habits and fitness have.
+- In preview: only the emails in the backend's `PLANNER_ACCESS` (comma-separated, `*` = everyone) have it; unset = nobody.
+  They turn it on in Settings → Your Hive. Everyone else sees no menu, no switch and no tools. The dev environment sets `*`.
+
 ### Phase 5 — AI Analytics (removed in Phase 9)
 - Backend endpoint `GET /api/stats/life-overview` ✅
 - `POST /api/stats/insights` ✅ — sends the life-overview snapshot to an OpenAI-compatible model (`backend/src/services/ai.ts`; Proton Lumo at `https://lumo.proton.me/api/ai/v1` by default, override with `AI_BASE_URL` / `AI_MODEL`; JSON output) and returns `{ summary, highlights, alerts, suggestions }`. Requires `AI_API_KEY` in `backend/.env`; returns 503 with a clear message if missing.

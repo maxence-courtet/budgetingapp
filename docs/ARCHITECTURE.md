@@ -73,6 +73,7 @@ How Hive is built, what it depends on, and how it grows. For running it locally 
 | backend | `RATE_LIMIT_PER_MINUTE` | Per-IP request limit (default 300) |
 | backend | `ADMIN_TOKEN` | Enables the admin plan API; keep secret |
 | backend | `WEBSITE_URL`, `PRICING_URL` | Links to the website (legal pages, guide, "Choose a plan") |
+| backend | `PLANNER_ACCESS` | Emails that have the planner preview (comma-separated, `*` = everyone) |
 | backend | `TRIAL_DAYS`, `GRANDFATHER_BEFORE` | Trial length; cut-off for accounts that keep full access |
 | frontend | `DATABASE_URL` | Same Postgres (schema `auth`) |
 | frontend | `BETTER_AUTH_SECRET`, `APP_BASE_URL` | Auth signing secret; public app URL (also the MCP resource) |

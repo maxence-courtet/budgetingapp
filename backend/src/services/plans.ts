@@ -10,7 +10,7 @@ export type PlanId = PaidPlan | "EXPIRED";
 export const TRIAL_DAYS = Number(process.env.TRIAL_DAYS) || 30;
 
 /** Optional areas of the app (same ids as routes/me.ts MODULES). */
-type ModuleId = "investments" | "habits" | "fitness" | "goals" | "notes" | "review";
+type ModuleId = "investments" | "habits" | "fitness" | "goals" | "notes" | "review" | "planner";
 
 export interface Entitlements {
   /** Using the app at all (money, settings data). Off once a trial or plan has ended. */
@@ -33,6 +33,21 @@ export const ENTITLEMENTS: Record<PlanId, Entitlements> = {
 };
 
 const PLAN_NAMES: Record<PaidPlan, string> = { PLUS: "Plus", PRO: "Pro" };
+
+/**
+ * The planner is in preview: only the accounts in PLANNER_ACCESS (comma-separated emails, "*" for everyone)
+ * have it, whatever their plan. Unset = nobody.
+ */
+function plannerAccess(email: string): boolean {
+  const allowed = (process.env.PLANNER_ACCESS ?? "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+  return allowed.includes("*") || (!!email && allowed.includes(email.toLowerCase()));
+}
+
+/** What an account may use now: its plan's entitlements, plus the modules in preview it was given. */
+function entitlementsFor(plan: PlanId, email: string): Entitlements {
+  const base = ENTITLEMENTS[plan];
+  return base.access && plannerAccess(email) ? { ...base, modules: [...base.modules, "planner"] } : base;
+}
 
 /** Plan fields for a brand-new account: a free trial of Plus. */
 /** Emails with Pro for life, from PLAN_GRANTS (comma-separated, case-insensitive). */
@@ -61,14 +76,10 @@ export function effectivePlan(user: { plan: string; planExpiresAt: Date | null }
   return user.plan as PaidPlan;
 }
 
-export async function planOf(userId: string): Promise<PlanId> {
-  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { plan: true, planExpiresAt: true } });
-  return effectivePlan(user);
-}
-
 export async function entitlementsOf(userId: string) {
-  const plan = await planOf(userId);
-  return { plan, entitlements: ENTITLEMENTS[plan] };
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { plan: true, planExpiresAt: true, email: true } });
+  const plan = effectivePlan(user);
+  return { plan, entitlements: entitlementsFor(plan, user.email) };
 }
 
 /** Thrown when the user's plan doesn't include something; answered with 403 and code PLAN_REQUIRED. */
@@ -105,6 +116,7 @@ const MODULE_LABELS: Record<ModuleId, string> = {
   goals: "Goals",
   notes: "Notes and journal",
   review: "The weekly review",
+  planner: "The planner",
 };
 
 /** Route guard (after authMiddleware): the user's plan must include `module`. */
@@ -131,7 +143,7 @@ export async function setPlan(email: string, plan: PaidPlan, expiresAt: Date | n
   return prisma.user.update({ where: { id: user.id }, data: { plan, planExpiresAt: expiresAt, planSource: source } });
 }
 
-export function planSummary(user: { plan: string; planExpiresAt: Date | null; planSource: string | null }) {
+export function planSummary(user: { email: string; plan: string; planExpiresAt: Date | null; planSource: string | null }) {
   const plan = effectivePlan(user);
   return {
     plan,
@@ -139,7 +151,7 @@ export function planSummary(user: { plan: string; planExpiresAt: Date | null; pl
     planSource: user.planSource,
     trial: user.planSource === "trial",
     trialDays: TRIAL_DAYS,
-    entitlements: ENTITLEMENTS[plan],
+    entitlements: entitlementsFor(plan, user.email),
   };
 }
 

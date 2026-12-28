@@ -11,12 +11,15 @@ import {
   Target,
   StickyNote,
   CalendarCheck,
+  CalendarDays,
+  ListTodo,
+  Layers,
   LucideIcon,
 } from "lucide-react";
 
 /** Optional areas of the app, matching the backend's MODULES. Money is always on. */
-export type ModuleId = "investments" | "habits" | "fitness" | "goals" | "notes" | "review";
-export const ALL_MODULES: ModuleId[] = ["investments", "habits", "fitness", "goals", "notes", "review"];
+export type ModuleId = "investments" | "habits" | "fitness" | "goals" | "notes" | "review" | "planner";
+export const ALL_MODULES: ModuleId[] = ["investments", "habits", "fitness", "goals", "notes", "review", "planner"];
 
 export interface NavItem {
   href: string;
@@ -53,6 +56,13 @@ export const lifeItems: NavItem[] = [
   { href: "/review", label: "Weekly review", icon: CalendarCheck, module: "review", description: "A recap of your week across money, habits and fitness" },
 ];
 
+/** The Planner section (in preview, see PLANNER_ACCESS in the backend): one module, several pages. */
+export const plannerItems: NavItem[] = [
+  { href: "/planner/today", label: "Today", icon: ListTodo, module: "planner" },
+  { href: "/planner/plan", label: "Plan", icon: CalendarDays, module: "planner" },
+  { href: "/planner/areas", label: "Areas and projects", icon: Layers, module: "planner" },
+];
+
 /** Things set up once and rarely changed, reached from Settings. */
 export const setupItems: NavItem[] = [
   { href: "/accounts", label: "Accounts", icon: Wallet, description: "Bank, savings and investment accounts" },
@@ -60,9 +70,15 @@ export const setupItems: NavItem[] = [
   { href: "/budgets", label: "Budget templates", icon: FileText, description: "Planned income and spending, reused each month" },
 ];
 
-export const moduleItems: NavItem[] = [...moneyItems, ...lifeItems].filter((i) => i.module);
+export const moduleItems: NavItem[] = [
+  ...[...moneyItems, ...lifeItems].filter((i) => i.module),
+  { href: "/planner/today", label: "Planner", icon: ListTodo, module: "planner", description: "Tasks, a weekly plan, areas and projects" },
+];
 
-export const navItems = [homeItem, ...moneyItems, ...lifeItems, ...setupItems];
+/** Modules in preview: offered only to the accounts that have them, never as an upgrade. */
+export const PREVIEW_MODULES: ModuleId[] = ["planner"];
+
+export const navItems = [homeItem, ...plannerItems, ...moneyItems, ...lifeItems, ...setupItems];
 
 export function isEnabled(item: NavItem, modules: readonly ModuleId[]) {
   return !item.module || modules.includes(item.module);

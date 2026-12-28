@@ -6,6 +6,8 @@ import { goalTools } from "./tools/goals";
 import { noteTools } from "./tools/notes";
 import { investmentTools } from "./tools/investments";
 import { setupTools } from "./tools/setup";
+import { plannerTools } from "./tools/planner";
+import { hasModule } from "./client";
 
 const allTools = [
   ...financeTools,
@@ -22,9 +24,9 @@ const allTools = [
 const READ_ONLY = new Set(["generate_fitness_plan"]);
 const isReadOnly = (name: string) => /^(get|search)_/.test(name) || READ_ONLY.has(name);
 // Writes that replace a stored value. Every other write only adds records (journal entries append).
-const OVERWRITES = new Set(["update_goal_progress", "update_transaction"]);
+const OVERWRITES = new Set(["update_goal_progress", "update_transaction", "update_task", "update_project", "update_area", "set_goal_area"]);
 // Writes that remove data.
-const DELETES = new Set(["delete_transaction"]);
+const DELETES = new Set(["delete_transaction", "delete_task"]);
 
 function annotationsFor(name: string) {
   const readOnly = isReadOnly(name);
@@ -41,7 +43,9 @@ function annotationsFor(name: string) {
 export function createHiveMcpServer() {
   const server = new McpServer({ name: "hive", version: "1.0.0" });
 
-  for (const tool of allTools) {
+  // The planner is in preview: its tools are listed only for the accounts that have it.
+  const tools = hasModule("planner") ? [...allTools, ...plannerTools] : allTools;
+  for (const tool of tools) {
     server.registerTool(
       tool.name,
       { description: tool.description, inputSchema: tool.inputSchema, annotations: annotationsFor(tool.name) },

@@ -354,3 +354,11 @@ textarea:focus-visible {
   0% { opacity: 0.9; transform: scale(1); }
   100% { opacity: 0; transform: scale(1.12); }
 }
+
+/* Planner: bars and blocks grow into place once, unless the device asks for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .planner-fill { animation: planner-fill 600ms cubic-bezier(.2, .7, .2, 1) both; transform-origin: left; }
+  .planner-grow { animation: planner-grow 450ms cubic-bezier(.2, .7, .2, 1) both; transform-origin: bottom; }
+}
+@keyframes planner-fill { from { transform: scaleX(0); } }
+@keyframes planner-grow { from { transform: scaleY(0); } }

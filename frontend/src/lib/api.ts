@@ -1,3 +1,5 @@
+import type { Area, PlannerGoal, Project, Task, TaskInput } from '@/lib/planner';
+
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://budgetingapp-production-3aab.up.railway.app/api';
 
 let cachedToken: string | null = null;
@@ -223,3 +225,29 @@ export const getLifeOverview = () => fetchApi('/stats/life-overview');
 export const getNetWorthHistory = (months: number | "all") => fetchApi(`/stats/net-worth?months=${months}`);
 export const getPatterns = (days = 90) => fetchApi(`/stats/patterns?days=${days}`);
 export const getWeeklySummary = (week: "current" | "previous") => fetchApi(`/stats/weekly-summary?week=${week}`);
+
+// Planner
+export const getTasks = (params?: Record<string, string>): Promise<Task[]> => {
+  const qs = params ? '?' + new URLSearchParams(params).toString() : '';
+  return fetchApi(`/planner/tasks${qs}`);
+};
+export const createTask = (data: TaskInput & { title: string }): Promise<Task> =>
+  fetchApi('/planner/tasks', { method: 'POST', body: JSON.stringify(data) });
+export const updateTask = (id: string, data: TaskInput & { done?: boolean }): Promise<Task> =>
+  fetchApi(`/planner/tasks/${id}`, { method: 'PATCH', body: JSON.stringify(data) });
+export const deleteTask = (id: string) => fetchApi(`/planner/tasks/${id}`, { method: 'DELETE' });
+export const getPlannerGoals = (): Promise<PlannerGoal[]> => fetchApi('/planner/goals');
+export const setGoalArea = (id: string, areaId: string | null) =>
+  fetchApi(`/planner/goals/${id}`, { method: 'PATCH', body: JSON.stringify({ areaId }) });
+export const getAreas = (): Promise<Area[]> => fetchApi('/planner/areas');
+export const createArea = (data: Partial<Area>): Promise<Area> =>
+  fetchApi('/planner/areas', { method: 'POST', body: JSON.stringify(data) });
+export const updateArea = (id: string, data: Partial<Area>): Promise<Area> =>
+  fetchApi(`/planner/areas/${id}`, { method: 'PATCH', body: JSON.stringify(data) });
+export const deleteArea = (id: string) => fetchApi(`/planner/areas/${id}`, { method: 'DELETE' });
+export const getProjects = (): Promise<Project[]> => fetchApi('/planner/projects');
+export const createProject = (data: Partial<Project>): Promise<Project> =>
+  fetchApi('/planner/projects', { method: 'POST', body: JSON.stringify(data) });
+export const updateProject = (id: string, data: Partial<Project>): Promise<Project> =>
+  fetchApi(`/planner/projects/${id}`, { method: 'PATCH', body: JSON.stringify(data) });
+export const deleteProject = (id: string) => fetchApi(`/planner/projects/${id}`, { method: 'DELETE' });

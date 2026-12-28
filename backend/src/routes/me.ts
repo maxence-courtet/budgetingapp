@@ -4,7 +4,7 @@ import prisma from "../services/prisma";
 import { planSummary } from "../services/plans";
 
 /** Optional areas of the app. Money (accounts, transactions, budgets, reports) is always on. */
-export const MODULES = ["investments", "habits", "fitness", "goals", "notes", "review"] as const;
+export const MODULES = ["investments", "habits", "fitness", "goals", "notes", "review", "planner"] as const;
 
 /** Currencies amounts can be shown in. Display only: amounts are stored as entered, never converted. */
 export const CURRENCIES = [
@@ -109,7 +109,7 @@ export async function requireHealthConsent(req: Request, res: Response, next: Ne
 router.get("/export", async (req, res) => {
   const userId = req.userId!;
   const where = { where: { userId } };
-  const [user, accounts, categories, budgetTemplates, budgetLines, months, transactions, trades, habits, habitLogs, fitnessEntries, fitnessPlans, fitnessPlanDays, goals, goalMilestones, notes, netWorthSnapshots, aiUsage] =
+  const [user, accounts, categories, budgetTemplates, budgetLines, months, transactions, trades, habits, habitLogs, fitnessEntries, fitnessPlans, fitnessPlanDays, goals, goalMilestones, notes, netWorthSnapshots, aiUsage, areas, projects, tasks] =
     await Promise.all([
       prisma.user.findUniqueOrThrow({ where: { id: userId } }),
       prisma.account.findMany(where),
@@ -129,6 +129,9 @@ router.get("/export", async (req, res) => {
       prisma.note.findMany(where),
       prisma.netWorthSnapshot.findMany(where),
       prisma.aiUsage.findMany(where),
+      prisma.area.findMany(where),
+      prisma.project.findMany(where),
+      prisma.task.findMany(where),
     ]);
   res.json({
     exportedAt: new Date().toISOString(),
@@ -138,6 +141,7 @@ router.get("/export", async (req, res) => {
     habits: { habits, logs: habitLogs },
     fitness: { entries: fitnessEntries, plans: fitnessPlans, planDays: fitnessPlanDays },
     goals: { goals, milestones: goalMilestones },
+    planner: { areas, projects, tasks },
     notes,
     netWorthSnapshots,
     aiUsage,
@@ -158,8 +162,11 @@ router.delete("/", async (req, res) => {
     prisma.fitnessPlanDay.deleteMany(where),
     prisma.fitnessPlan.deleteMany(where),
     prisma.fitnessEntry.deleteMany(where),
+    prisma.task.deleteMany(where),
+    prisma.project.deleteMany(where),
     prisma.goalMilestone.deleteMany(where),
     prisma.goal.deleteMany(where),
+    prisma.area.deleteMany(where),
     prisma.note.deleteMany(where),
     prisma.netWorthSnapshot.deleteMany(where),
     prisma.aiUsage.deleteMany(where),

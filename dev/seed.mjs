@@ -47,6 +47,8 @@ for (const [name, rate] of [["Morning run", 0.6], ["Read 20 minutes", 0.9], ["No
   const h = await post("/habits", { name, frequency: "DAILY" }); habits.push(h);
   for (let i = 0; i < 7; i++) if ((i * 37 + name.length) % 10 < rate * 10) await post(`/habits/${h.id}/logs`, { date: d(i), completed: true });
 }
+// Fitness is health data: the API refuses it until the account has given consent.
+await fetch(`${API}/me`, { method: "PATCH", headers: H, body: JSON.stringify({ healthConsent: true }) });
 for (let i = 0; i < 6; i++) await post("/fitness", { type: "WEIGHT", value: 79.4 - i * 0.3, unit: "kg", date: d(25 - i * 5) });
 await post("/fitness", { type: "BODY_FAT", value: 19.2, unit: "%", date: d(2) });
 await post("/fitness", { type: "STEPS", value: 8432, unit: "steps", date: d(1) });
@@ -57,4 +59,34 @@ await fetch(`${API}/goals/${weightGoal.id}/progress`, { method: "PATCH", headers
 await post("/goals", { title: "Read 12 books this year", type: "PERSONAL", targetValue: 12, unit: "books", deadline: d(-88) });
 await post("/notes", { title: "Q4 priorities", content: "- Build the emergency fund\n- Run 3x per week\n- Cut dining out", tags: ["planning", "finance"] });
 await post("/notes", { title: "Workout ideas", content: "Try interval runs on Tuesdays.", tags: ["fitness"] });
+// Planner: areas, projects, and tasks spread over the coming weeks.
+await fetch(`${API}/me`, {
+  method: "PATCH", headers: H, body: JSON.stringify({ modules: ["investments", "habits", "fitness", "goals", "notes", "review", "planner"] }),
+});
+const health = await post("/planner/areas", { name: "Health", currentState: "I run when I feel like it.", idealState: "I move most days and sleep well." });
+const home = await post("/planner/areas", { name: "Home" });
+const italian = await post("/goals", { title: "Speak Italian", type: "PERSONAL", deadline: d(-270) });
+const race = await post("/goals", { title: "Run a 10 km race", type: "FITNESS", deadline: d(-160) });
+await fetch(`${API}/planner/goals/${race.id}`, { method: "PATCH", headers: H, body: JSON.stringify({ areaId: health.id }) });
+const paint = await post("/planner/projects", { name: "Paint the living room", description: "Before spring", areaId: home.id });
+await post("/planner/projects", { name: "Sort ten years of photos", status: "LATER" });
+const plannerTasks = [
+  // title, days from today (null = no day), links, done
+  ["Finish lesson 11", -4, { goalId: italian.id }, true],
+  ["Finish lesson 12", 3, { goalId: italian.id }],
+  ["Book a week in Turin", 40, { goalId: italian.id }],
+  ["Buy proper shoes", -10, { goalId: race.id }, true],
+  ["Run twice in one week", 0, { goalId: race.id }],
+  ["Run 5 km without stopping", 27, { goalId: race.id }],
+  ["Sign up for the race", 55, { goalId: race.id }],
+  ["Choose the colour", -1, { projectId: paint.id }],
+  ["Paint the first wall", 5, { projectId: paint.id }],
+  ["Call the dentist", null, { urgent: true }],
+  ["Change the hallway bulb", null, {}],
+  ["Buy brushes", null, { projectId: paint.id }],
+];
+for (const [title, inDays, rest, done] of plannerTasks) {
+  const t = await post("/planner/tasks", { title, date: inDays === null ? null : d(-inDays), ...rest });
+  if (done) await fetch(`${API}/planner/tasks/${t.id}`, { method: "PATCH", headers: H, body: JSON.stringify({ done: true }) });
+}
 console.log("SEEDED");

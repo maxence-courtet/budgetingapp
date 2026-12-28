@@ -7,7 +7,7 @@ import { usePreferences } from "@/components/PreferencesProvider";
 import { Switch } from "@/components/Welcome";
 import { PlanChip } from "@/components/PlanGate";
 import { MODULE_PLAN, PLAN_NAMES } from "@/lib/plans";
-import { moduleItems, setupItems, ALL_MODULES, ModuleId } from "@/lib/nav";
+import { moduleItems, setupItems, ALL_MODULES, ModuleId, PREVIEW_MODULES } from "@/lib/nav";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { useAppearance } from "@/components/AppearanceProvider";
 import { ACCENTS, ThemePref } from "@/lib/appearance";
@@ -78,7 +78,7 @@ export default function SettingsPage() {
           </button>
         </div>
         <ul role="list" className="divide-y divide-line border-t border-line">
-          {moduleItems.map(({ module, label, icon: Icon, description }) => {
+          {moduleItems.filter((i) => canUse(i.module!) || !PREVIEW_MODULES.includes(i.module!)).map(({ module, label, icon: Icon, description }) => {
             const on = modules.includes(module!);
             return (
               <li key={module}>

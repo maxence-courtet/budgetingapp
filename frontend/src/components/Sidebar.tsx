@@ -8,7 +8,7 @@ import { authClient } from "@/lib/auth-client";
 import { HiveLogo } from "@/components/HiveLogo";
 import { usePreferences } from "@/components/PreferencesProvider";
 import { openCommandBar } from "@/components/CommandBar";
-import { homeItem, moneyItems, lifeItems, NavItem, isEnabled, matchesPath } from "@/lib/nav";
+import { homeItem, moneyItems, lifeItems, plannerItems, NavItem, isEnabled, matchesPath } from "@/lib/nav";
 
 const OPEN_MENU_EVENT = "lh:open-menu";
 
@@ -74,6 +74,7 @@ export function Sidebar() {
   }, [mobileOpen]);
 
   const money = moneyItems.filter((i) => isEnabled(i, modules));
+  const planner = plannerItems.filter((i) => isEnabled(i, modules));
   const life = lifeItems.filter((i) => isEnabled(i, modules));
 
   return (
@@ -120,6 +121,7 @@ export function Sidebar() {
         <ul role="list">
           <NavLink item={homeItem} pathname={pathname} />
         </ul>
+        {planner.length > 0 && <NavGroup label="Planner" items={planner} pathname={pathname} />}
         <NavGroup label="Money" items={money} pathname={pathname} />
         {life.length > 0 && <NavGroup label="Life" items={life} pathname={pathname} />}
       </nav>

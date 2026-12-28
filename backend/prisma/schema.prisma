@@ -47,6 +47,9 @@ model User {
   fitnessPlanDays   FitnessPlanDay[]
   notes             Note[]
   goalMilestones    GoalMilestone[]
+  areas             Area[]
+  projects          Project[]
+  tasks             Task[]
   netWorthSnapshots NetWorthSnapshot[]
   aiUsage           AiUsage[]
 }
@@ -288,8 +291,13 @@ model Goal {
   userId String
   user   User   @relation(fields: [userId], references: [id])
 
+  // Planner: the part of life this goal belongs to.
+  areaId String?
+  area   Area?   @relation(fields: [areaId], references: [id], onDelete: SetNull)
+
   fitnessPlan FitnessPlan?
   milestones  GoalMilestone[]
+  tasks       Task[]
 
   @@index([userId])
 }
@@ -309,6 +317,73 @@ model GoalMilestone {
   user   User   @relation(fields: [userId], references: [id])
 
   @@index([goalId])
+}
+
+// ─── Planner ─────────────────────────────────────────────────────────────────
+
+// A part of life (health, money, work…) that goals and projects belong to.
+model Area {
+  id           String   @id @default(uuid())
+  name         String
+  currentState String?
+  idealState   String?
+  position     Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  goals    Goal[]
+  projects Project[]
+
+  @@index([userId])
+}
+
+model Project {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  status      String   @default("NOW") // "NOW" | "NEXT" | "LATER" | "DONE"
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  areaId String?
+  area   Area?   @relation(fields: [areaId], references: [id], onDelete: SetNull)
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  tasks Task[]
+
+  @@index([userId])
+}
+
+// One thing to do. Without a date, goal or project it sits in the inbox.
+// Deleting a goal or project keeps its tasks.
+model Task {
+  id          String    @id @default(uuid())
+  title       String
+  note        String?
+  date        DateTime? @db.Date // the day it is planned for
+  urgent      Boolean   @default(false)
+  completedAt DateTime? // null = open
+  source      String    @default("MANUAL") // "MANUAL" | "MCP"
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  goalId String?
+  goal   Goal?   @relation(fields: [goalId], references: [id], onDelete: SetNull)
+
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@index([userId, completedAt, date])
+  @@index([goalId])
+  @@index([projectId])
 }
 
 // ─── Fitness Plans (AI-generated) ────────────────────────────────────────────
