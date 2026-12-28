@@ -3,7 +3,7 @@ import prisma from "./prisma";
 import { endOfTodayUtc, todayUtc } from "./validate";
 import { fxCheckedAt } from "./fx";
 import { clearCache, clearCoinCache, isCoinId } from "./marketPrice";
-import { getStatements, positionsOf, PricedPosition, pricePositions, statementEnd, tradeCashByAccount } from "./portfolio";
+import { getStatements, positionsOf, PricedPosition, pricePositions, statementCash, statementEnd, tradeCash, tradeCashByAccount, unitsOf } from "./portfolio";
 import type { Statement } from "./statement";
 
 export interface InvestmentSettings {
@@ -182,7 +182,7 @@ type Account = Awaited<ReturnType<typeof load>>["accounts"][number];
 
 /** Money that moved after the statement (or ever, without one), read from the account's transactions and trades. */
 function since(a: Account, txns: Transaction[], trades: Awaited<ReturnType<typeof load>>["trades"]) {
-  const after = a.statement ? statementEnd(a.statement).getTime() : -Infinity;
+  const after = a.statement && !a.statement.data.check ? statementEnd(a.statement).getTime() : -Infinity;
   const own = txns.filter((t) => t.date.getTime() > after && (t.toAccountId === a.id) !== (t.fromAccountId === a.id));
   const flows: Flow[] = [];
   const income: { date: string; kind: string; symbol: string | null; gross: number; tax: number; net: number; currency: string | null }[] = [];
@@ -193,10 +193,58 @@ function since(a: Account, txns: Transaction[], trades: Awaited<ReturnType<typeo
     else if (t.type === "INCOME") income.push({ date, kind: t.description || "Income", symbol: null, gross: t.amount, tax: 0, net: t.amount, currency: null });
     else flows.push([date, t.toAccountId === a.id ? t.amount : -t.amount]);
   }
+  let bought = 0;
   for (const t of trades) {
-    if (t.accountId === a.id && t.date.getTime() > after && t.fees > 0) fees.push({ date: iso(t.date), kind: "Trading fee", amount: t.fees * (t.fxRate ?? 1) });
+    if (t.accountId !== a.id || t.date.getTime() <= after) continue;
+    const date = iso(t.date);
+    const rate = t.fxRate ?? 1;
+    const worth = t.quantity * t.pricePerUnit * rate;
+    if (t.tradeType === "DEPOSIT") flows.push([date, worth]);
+    else if (t.tradeType === "WITHDRAWAL") flows.push([date, -worth]);
+    else if (t.tradeType === "FEE") fees.push({ date, kind: t.notes || "Account fee", amount: worth });
+    else if (t.tradeType === "DIVIDEND" || t.tradeType === "INCOME" || t.tradeType === "REWARD") {
+      const kind = t.tradeType === "DIVIDEND" ? "Dividend" : t.notes || (t.tradeType === "REWARD" ? "Rewards" : "Other income");
+      income.push({ date, kind, symbol: t.ticker || null, gross: worth, tax: t.tax * rate, net: worth - t.tax * rate, currency: t.currency });
+    } else bought++;
+    if (t.fees > 0) {
+      const parts = Object.entries((t.feeParts as Record<string, number> | null) ?? { "Trading fee": t.fees });
+      for (const [kind, amount] of parts) fees.push({ date, kind, amount: amount * rate });
+    }
   }
-  return { flows, income, fees, trades: trades.filter((t) => t.accountId === a.id && t.date.getTime() > after).length };
+  flows.sort((x, y) => x[0].localeCompare(y[0]));
+  return { flows, income, fees, trades: bought };
+}
+
+/** The account's entries up to its statement's day next to what that statement says. */
+function compareWithStatement(a: Account, txns: Transaction[], trades: Awaited<ReturnType<typeof load>>["trades"]) {
+  const s = a.statement;
+  if (!s?.data.check) return null;
+  const end = statementEnd(s);
+  const own = trades.filter((t) => t.accountId === a.id && t.date <= end);
+  const moved = txns.filter((t) => t.date <= end);
+  const at = since(a, moved, own);
+  const positions = positionsOf(own, new Map([[a.id, s]])).filter((p) => p.quantity > HELD);
+  const told = s.data.positions.filter((p) => p.quantity > HELD);
+  const units = [...new Set([...positions.map((p) => p.symbol), ...told.map((p) => p.symbol)])].map((symbol) => {
+    const p = positions.find((x) => x.symbol === symbol);
+    const q = told.find((x) => x.symbol === symbol);
+    return { name: q?.name ?? p?.name ?? symbol, entries: p?.quantity ?? 0, statement: q?.quantity ?? 0 };
+  });
+  const cash =
+    sum(own, tradeCash) + sum(moved, (t) => (t.toAccountId === a.id ? t.amount : 0) - (t.fromAccountId === a.id ? t.amount : 0));
+  return {
+    date: iso(s.asOf),
+    /** Holdings whose units differ, out of all. */
+    holdings: units.length,
+    units: units.filter((u) => Math.abs(u.entries - u.statement) > Math.max(1e-6, u.statement * 1e-6)),
+    money: [
+      { name: "Cost of what you hold", entries: sum(positions, (p) => p.cost), statement: sum(told, (p) => p.cost) },
+      { name: "Money put in", entries: sum(at.flows, ([, x]) => x), statement: sum(s.data.flows, ([, x]) => x) },
+      { name: "Income", entries: sum(at.income, (r) => r.net), statement: sum(s.data.income, (r) => r.net) },
+      { name: "Fees", entries: sum(at.fees, (f) => f.amount), statement: sum(s.data.fees, (f) => f.amount) },
+      { name: "Cash", entries: cash, statement: statementCash(s) },
+    ],
+  };
 }
 
 const SHARES = "Single stocks";
@@ -266,7 +314,8 @@ export async function dashboard(userId: string, { live = true } = {}) {
   const parts = accounts.map((a) => {
     const s = a.statement;
     const after = since(a, txns, trades);
-    const flows = [...(s?.data.flows ?? []), ...after.flows];
+    const start = s?.data.check ? null : s;
+    const flows = [...(start?.data.flows ?? []), ...after.flows];
     const paid = sum(flows, ([, x]) => x);
     const held = a.positions.filter((p) => p.quantity > HELD);
     const rows = recorded.filter((r) => r.accountId === a.id && iso(r.date) < today);
@@ -284,9 +333,10 @@ export async function dashboard(userId: string, { live = true } = {}) {
       since: { trades: after.trades, transfers: after.flows.length, income: after.income.length, fees: after.fees.length },
       dates, values, putIn, flows, paid,
       cash: a.cash,
-      income: [...(s?.data.income ?? []).map((r) => ({ ...r, symbol: r.symbol ?? null, currency: r.currency ?? null })), ...after.income],
-      fees: [...(s?.data.fees ?? []), ...after.fees],
+      income: [...(start?.data.income ?? []).map((r) => ({ ...r, symbol: r.symbol ?? null, currency: r.currency ?? null })), ...after.income],
+      fees: [...(start?.data.fees ?? []), ...after.fees],
       compare: s?.data.compare ?? [],
+      check: compareWithStatement(a, txns, trades),
       dayChange: day.length ? sum(day, (p) => p.dayChange ?? 0) : null,
       livePart: a.holdingsValue > 0 ? sum(held.filter((p) => p.priceSource === "live"), (p) => p.value) / a.holdingsValue : 1,
     };
@@ -321,7 +371,7 @@ export async function dashboard(userId: string, { live = true } = {}) {
   const add = (m: Map<string, number>, k: string, v: number) => m.set(k, (m.get(k) ?? 0) + v);
   const cashRows = accounts.flatMap((a) => {
     // Foreign cash is only known on the statement's day; what moved since counts in the user's currency.
-    const foreign = (a.statement?.data.cash ?? []).filter((c) => c.currency !== user.currency).map((c) => [c.currency, c.amount * c.rate] as const);
+    const foreign = (a.statement && !a.statement.data.check ? a.statement.data.cash : []).filter((c) => c.currency !== user.currency).map((c) => [c.currency, c.amount * c.rate] as const);
     return [...foreign, [user.currency, a.cash - sum([...foreign], (c) => c[1])] as const];
   });
 
@@ -386,7 +436,7 @@ export async function dashboard(userId: string, { live = true } = {}) {
       provider: isCoinId(p.priceId) ? "CoinGecko" : "Yahoo Finance",
       priceAt: p.priceAt,
       rate: p.fx,
-      statementQuantity: p.statement ? p.statement.quantity : null,
+      statementQuantity: p.statement && !accounts.find((a) => a.id === p.accountId)?.statement?.data.check ? p.statement.quantity : null,
       dayPct: p.dayChangePercent,
       value: p.value,
       cost: p.cost,
@@ -399,7 +449,7 @@ export async function dashboard(userId: string, { live = true } = {}) {
 
   // What each holding paid per unit over the last 12 months, applied to what is held today.
   const quantityOn = (accountId: string, symbol: string, date: string) =>
-    sum(trades.filter((t) => t.accountId === accountId && t.ticker === symbol && iso(t.date) <= date), (t) => (t.tradeType === "BUY" ? t.quantity : -t.quantity));
+    sum(trades.filter((t) => t.accountId === accountId && t.ticker === symbol && iso(t.date) <= date), unitsOf);
   const expected = new Map<string, { accountId: string; name: string; paid: number; gross: number; tax: number; months: Set<number> }>();
   for (const p of parts) {
     for (const r of p.income.filter((r) => r.date > yearAgo)) {
@@ -448,7 +498,7 @@ export async function dashboard(userId: string, { live = true } = {}) {
   for (const p of parts) {
     const s = p.account.statement;
     const age = s ? Math.floor((time(today) - s.asOf.getTime()) / DAY_MS) : 0;
-    if (s && age > 40) alerts.push({ kind: "warn", text: `The ${p.account.name} statement is ${age} days old. Trades and income since then are only counted if you add them.` });
+    if (s && !s.data.check && age > 40) alerts.push({ kind: "warn", text: `The ${p.account.name} statement is ${age} days old. Trades and income since then are only counted if you add them.` });
   }
 
   return {
@@ -467,7 +517,7 @@ export async function dashboard(userId: string, { live = true } = {}) {
       rate: p.fx!,
       at: p.priceSource === "live" ? fxCheckedAt(p.priceCurrency!, user.currency) : null,
     })),
-    accounts: parts.map(({ account: a, since }) => ({
+    accounts: parts.map(({ account: a, since, check }) => ({
       id: a.id,
       name: a.name,
       type: a.type,
@@ -477,6 +527,8 @@ export async function dashboard(userId: string, { live = true } = {}) {
       statementDate: a.statement ? iso(a.statement.asOf) : null,
       /** What was added in Hive after the statement (or ever, without one). */
       since,
+      /** For an account worked out from its entries: how they compare with its statement. */
+      check,
       holdings: a.positions.filter((p) => p.quantity > HELD).map((p) => ({ ticker: p.symbol, quantity: p.quantity, currentValue: p.value })),
     })),
     views,
@@ -495,7 +547,7 @@ export async function dashboard(userId: string, { live = true } = {}) {
     fees: parts.flatMap((p) => p.fees.map((f) => ({ ...f, accountId: p.account.id }))),
     flows: parts.flatMap((p) => p.flows.map(([date, amount]) => ({ accountId: p.account.id, date, amount }))),
     fundCosts,
-    orders: trades.map((t) => ({ accountId: t.accountId, date: iso(t.date), amount: t.quantity * t.pricePerUnit * (t.fxRate ?? 1), fees: t.fees * (t.fxRate ?? 1) })),
+    orders: trades.filter((t) => t.tradeType === "BUY" || t.tradeType === "SELL").map((t) => ({ accountId: t.accountId, date: iso(t.date), amount: t.quantity * t.pricePerUnit * (t.fxRate ?? 1), fees: t.fees * (t.fxRate ?? 1) })),
     expected: [...expected.values()].map((r) => ({ ...r, months: [...r.months].sort((a, b) => a - b) })).sort((a, b) => b.gross - a.gross),
     yearEnd: parts.flatMap((p) => (p.account.statement?.data.yearEnd ?? []).map((y) => ({ ...y, accountId: p.account.id }))),
     settings,

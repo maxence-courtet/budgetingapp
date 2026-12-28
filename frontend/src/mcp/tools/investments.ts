@@ -13,17 +13,19 @@ export const investmentTools = [
   {
     name: "log_trade",
     description:
-      "Record an investment trade (buy or sell) in an investment account (account type 'investment'). " +
+      "Record what happened in an investment account (account type 'investment'): a trade, dividend, reward in units, other income, account fee, deposit or withdrawal. " +
       "A buy takes quantity × price + fees from that account's cash; a sell adds quantity × price − fees. " +
-      "Money moved to the broker should be logged first as a TRANSFER into the account.",
+      "A DIVIDEND or INCOME adds pricePerUnit (the amount, quantity 1) minus tax; a REWARD adds units and counts as income. " +
+      "Money from one of the user's own accounts in Hive should be logged as a TRANSFER instead; DEPOSIT and WITHDRAWAL are for money from or to outside Hive.",
     inputSchema: z.object({
-      ticker: z.string().describe("Stock/crypto ticker symbol, e.g. AAPL, BTC-USD"),
-      assetType: z.enum(["STOCK", "ETF", "CRYPTO", "OTHER"]),
-      tradeType: z.enum(["BUY", "SELL"]),
+      ticker: z.string().default("").describe("Stock/crypto ticker symbol, e.g. AAPL, BTC-USD; empty for income, fees, deposits and withdrawals"),
+      assetType: z.enum(["STOCK", "ETF", "CRYPTO", "OTHER"]).default("OTHER"),
+      tradeType: z.enum(["BUY", "SELL", "DIVIDEND", "REWARD", "INCOME", "FEE", "DEPOSIT", "WITHDRAWAL"]),
       accountId: z.string().describe("Investment account ID"),
-      quantity: z.number().positive(),
-      pricePerUnit: z.number().positive(),
+      quantity: z.number().positive().default(1),
+      pricePerUnit: z.number().positive().describe("Price of one unit, or the amount when no units move"),
       fees: z.number().default(0),
+      tax: z.number().default(0).describe("Tax withheld from a dividend or other income"),
       currency: z.string().optional().describe("Currency of the price and fees, e.g. USD; default the user's currency"),
       fxRate: z
         .number()

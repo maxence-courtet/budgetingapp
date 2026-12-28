@@ -41,6 +41,13 @@ export interface Holding {
   total: number;
 }
 
+export interface Check {
+  date: string;
+  holdings: number;
+  units: { name: string; entries: number; statement: number }[];
+  money: { name: string; entries: number; statement: number }[];
+}
+
 export interface Named {
   name: string;
   value: number;
@@ -80,6 +87,8 @@ export interface Dashboard {
     holdingsValue: number;
     total: number;
     statementDate: string | null;
+    /** Set when the account is worked out from its own entries: how they compare with its statement. */
+    check: Check | null;
     since: { trades: number; transfers: number; income: number; fees: number };
     holdings: { ticker: string; quantity: number; currentValue: number }[];
   }[];

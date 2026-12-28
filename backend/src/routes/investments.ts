@@ -1,8 +1,8 @@
 import { Router } from "express";
 import { authMiddleware } from "../middleware/auth";
 import prisma from "../services/prisma";
-import type { Prisma } from "@prisma/client";
-import { findOversell, getStatements } from "../services/portfolio";
+import { Prisma } from "@prisma/client";
+import { ENTRY_TYPES, findOversell, getStatements, UNIT_TYPES, unitsOf } from "../services/portfolio";
 import { dashboard, DEFAULT_SETTINGS, InvestmentSettings, portfolio, refreshPrices } from "../services/investmentDashboard";
 import { readStatement } from "../services/statement";
 import { fxRate } from "../services/fx";
@@ -10,19 +10,37 @@ import { getQuote } from "../services/marketPrice";
 import { BadRequest, date as parseDate, num, oneOf, text, endOfTodayUtc } from "../services/validate";
 
 const ASSET_TYPES = ["STOCK", "ETF", "CRYPTO", "OTHER"] as const;
-const TRADE_TYPES = ["BUY", "SELL"] as const;
+
+/** Fee parts are kept only when they add up to the fees. */
+function readFeeParts(v: unknown, fees: number): Prisma.InputJsonValue | typeof Prisma.DbNull {
+  if (v == null || typeof v !== "object" || Array.isArray(v)) return Prisma.DbNull;
+  const rows = Object.entries(v).slice(0, 10).map(([k, x]) => [k.slice(0, 60), num(x, "feeParts", { min: 0 })!] as const);
+  return Math.abs(rows.reduce((s, [, x]) => s + x, 0) - fees) < 0.02 ? Object.fromEntries(rows) : Prisma.DbNull;
+}
 
 /** Validate a trade's fields (all present after merging an update). */
 function checkTrade(t: Record<string, unknown>) {
   const d = parseDate(t.date, "date")!;
   if (d > endOfTodayUtc()) throw new BadRequest("A trade can't be dated in the future");
+  const tradeType = oneOf(t.tradeType, "tradeType", ENTRY_TYPES)!;
+  const units = UNIT_TYPES.includes(tradeType);
+  const own = units || tradeType === "DIVIDEND"; // about one investment
+  const ticker = (text(t.ticker, "ticker", { max: 20, optional: !own }) ?? "").toUpperCase();
+  const fees = units ? num(t.fees, "fees", { optional: true, min: 0 }) ?? 0 : 0;
+  const pricePerUnit = num(t.pricePerUnit, units ? "pricePerUnit" : "amount", { positive: true })!;
+  // Entries that only move cash are one unit of their amount.
+  const quantity = units || (tradeType === "FEE" && ticker) ? num(t.quantity, "quantity", { positive: true })! : 1;
+  const tax = tradeType === "DIVIDEND" || tradeType === "INCOME" ? num(t.tax, "tax", { optional: true, min: 0 }) ?? 0 : 0;
+  if (tax > pricePerUnit * quantity) throw new BadRequest("The tax can't be more than the amount");
   return {
-    ticker: text(t.ticker, "ticker", { max: 20 })!.toUpperCase(),
-    assetType: oneOf(t.assetType, "assetType", ASSET_TYPES)!,
-    tradeType: oneOf(t.tradeType, "tradeType", TRADE_TYPES)!,
-    quantity: num(t.quantity, "quantity", { positive: true })!,
-    pricePerUnit: num(t.pricePerUnit, "pricePerUnit", { positive: true })!,
-    fees: num(t.fees, "fees", { optional: true, min: 0 }) ?? 0,
+    ticker: own || tradeType === "FEE" ? ticker : "",
+    assetType: ticker ? oneOf(t.assetType, "assetType", ASSET_TYPES)! : "OTHER",
+    tradeType,
+    quantity,
+    pricePerUnit,
+    fees,
+    feeParts: readFeeParts(t.feeParts, fees),
+    tax,
     date: d,
   };
 }
@@ -51,6 +69,7 @@ async function tradeCurrency(userId: string, body: Record<string, unknown>, date
 
 /** Reject a trade set that sells more of a ticker than was held at that point. */
 async function assertNoOversell(userId: string, candidate: ReturnType<typeof checkTrade> & { accountId: string }, replacingId?: string) {
+  if (!unitsOf(candidate) && !replacingId) return;
   const others = await prisma.investmentTrade.findMany({
     where: { userId, ticker: candidate.ticker, ...(replacingId ? { id: { not: replacingId } } : {}) },
   });
@@ -134,6 +153,8 @@ router.put("/trades/:id", async (req, res) => {
     quantity: body.quantity ?? trade.quantity,
     pricePerUnit: body.pricePerUnit ?? trade.pricePerUnit,
     fees: body.fees ?? trade.fees,
+    feeParts: body.feeParts ?? trade.feeParts,
+    tax: body.tax ?? trade.tax,
     date: body.date ?? trade.date.toISOString(),
   });
   const checked = { ...fields, accountId: body.accountId !== undefined ? String(body.accountId) : trade.accountId };
@@ -177,10 +198,10 @@ router.delete("/trades/:id", async (req, res) => {
   const trade = await prisma.investmentTrade.findFirst({ where: { id, userId } });
   if (!trade) return res.status(404).json({ error: "Trade not found" });
 
-  if (trade.tradeType === "BUY") {
+  if (unitsOf(trade) > 0) {
     const rest = await prisma.investmentTrade.findMany({ where: { userId, ticker: trade.ticker, id: { not: id } } });
     if (findOversell(rest, await getStatements(userId))) {
-      return res.status(409).json({ error: `Delete the later ${trade.ticker} sells first: they depend on this buy` });
+      return res.status(409).json({ error: `Delete the later ${trade.ticker} sells first: they depend on this entry` });
     }
   }
   await prisma.investmentTrade.delete({ where: { id } });

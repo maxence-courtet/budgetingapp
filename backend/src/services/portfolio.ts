@@ -5,18 +5,51 @@ import { getCoinQuotes, getQuotes, isCoinId } from "./marketPrice";
 import { fxRates, majorUnit } from "./fx";
 import type { Statement, StatementPosition } from "./statement";
 
-type CashTrade = Pick<InvestmentTrade, "tradeType" | "quantity" | "pricePerUnit" | "fees" | "fxRate">;
+/** Everything that can happen in an investment account. */
+export const ENTRY_TYPES = ["BUY", "SELL", "DIVIDEND", "REWARD", "INCOME", "FEE", "DEPOSIT", "WITHDRAWAL"] as const;
+/** The ones that are about units of an investment; a fee can be either (some platforms take it in coins). */
+export const UNIT_TYPES = ["BUY", "SELL", "REWARD"];
+
+type CashTrade = Pick<InvestmentTrade, "ticker" | "tradeType" | "quantity" | "pricePerUnit" | "fees" | "tax" | "fxRate">;
 
 /**
- * What a trade does to the cash of its account: a buy spends price × quantity plus fees,
- * a sell brings in price × quantity minus fees. So moving money to a broker and buying with it
- * leaves net worth unchanged, and fees lower it.
+ * What an entry does to the cash of its account, in the user's currency at that day's exchange rate: a buy spends
+ * price × quantity plus fees, a sell brings in price × quantity minus fees. So moving money to a broker and buying
+ * with it leaves net worth unchanged, and fees lower it.
  */
 export function tradeCash(t: CashTrade): number {
   const gross = t.quantity * t.pricePerUnit;
-  // In the user's currency, at the trade date's exchange rate.
-  return (t.tradeType === "BUY" ? -(gross + t.fees) : gross - t.fees) * (t.fxRate ?? 1);
+  const local = () => {
+    switch (t.tradeType) {
+      case "BUY": return -(gross + t.fees);
+      case "SELL": return gross - t.fees;
+      case "DIVIDEND":
+      case "INCOME": return gross - t.tax;
+      case "DEPOSIT": return gross;
+      case "WITHDRAWAL": return -gross;
+      case "FEE": return t.ticker ? 0 : -gross; // with a ticker it is taken in units
+      default: return 0; // REWARD: units, no cash
+    }
+  };
+  return local() * (t.fxRate ?? 1);
 }
+
+/** Units an entry adds to its investment, or takes away. */
+export function unitsOf(t: Pick<InvestmentTrade, "ticker" | "tradeType" | "quantity">): number {
+  if (t.tradeType === "BUY" || t.tradeType === "REWARD") return t.quantity;
+  if (t.tradeType === "SELL" || (t.tradeType === "FEE" && t.ticker)) return -t.quantity;
+  return 0;
+}
+
+/** The order entries count in: by day, and what adds units before what takes them away. */
+const inOrder = (a: Pick<InvestmentTrade, "date" | "ticker" | "tradeType" | "quantity">, b: typeof a) =>
+  a.date.getTime() - b.date.getTime() || Math.sign(unitsOf(b)) - Math.sign(unitsOf(a));
+
+/**
+ * Statements that accounts start from. One marked as a check only adds facts about the holdings and is compared with
+ * the entries: its account is worked out from all of its entries.
+ */
+export const startingPoints = (statements: Map<string, Statement>) => new Map([...statements].filter(([, s]) => !s.data.check));
 
 /** The end of a statement's last day: what is dated later comes on top of the statement. */
 export const statementEnd = (s: { asOf: Date }) => new Date(s.asOf.getTime() + 86_400_000 - 1);
@@ -37,9 +70,9 @@ export async function tradeCashByAccount(userId: string, accountId?: string): Pr
   const [trades, statements] = await Promise.all([
     prisma.investmentTrade.findMany({
       where: { userId, date: { lte: endOfTodayUtc() }, ...(accountId ? { accountId } : {}) },
-      select: { accountId: true, tradeType: true, quantity: true, pricePerUnit: true, fees: true, fxRate: true, date: true },
+      select: { accountId: true, ticker: true, tradeType: true, quantity: true, pricePerUnit: true, fees: true, tax: true, fxRate: true, date: true },
     }),
-    getStatements(userId, accountId),
+    getStatements(userId, accountId).then(startingPoints),
   ]);
   const out = new Map<string, number>();
   for (const t of trades) {
@@ -69,15 +102,16 @@ export function findOversell(
   trades: Pick<InvestmentTrade, "accountId" | "assetType" | "ticker" | "tradeType" | "quantity" | "date">[],
   statements: Map<string, Statement>,
 ): string | null {
+  statements = startingPoints(statements);
   const held = new Map<string, number>();
   for (const s of statements.values()) for (const p of s.data.positions) held.set(p.symbol, (held.get(p.symbol) ?? 0) + p.quantity);
   const later = trades.filter((t) => {
     const s = statements.get(t.accountId);
     return !s || t.date > statementEnd(s);
   });
-  for (const t of later.sort((a, b) => a.date.getTime() - b.date.getTime() || (a.tradeType === "BUY" ? -1 : 1))) {
+  for (const t of later.sort(inOrder)) {
     const symbol = held.has(sameAs(t)) ? sameAs(t) : t.ticker;
-    const q = (held.get(symbol) ?? 0) + (t.tradeType === "BUY" ? t.quantity : -t.quantity);
+    const q = (held.get(symbol) ?? 0) + unitsOf(t);
     if (q < -1e-9) return t.ticker;
     held.set(symbol, q);
   }
@@ -104,7 +138,8 @@ export interface Position {
 /** Positions per account: the statement's, if there is one, with the trades made since. */
 export function positionsOf(trades: InvestmentTrade[], statements: Map<string, Statement>): Position[] {
   const all = new Map<string, Position>();
-  for (const [accountId, s] of statements) {
+  const starts = startingPoints(statements);
+  for (const [accountId, s] of starts) {
     for (const p of s.data.positions) {
       all.set(`${accountId}:${p.symbol}`, {
         accountId, symbol: p.symbol, name: p.name, assetType: p.assetType, quantity: p.quantity, cost: p.cost,
@@ -112,25 +147,31 @@ export function positionsOf(trades: InvestmentTrade[], statements: Map<string, S
       });
     }
   }
-  const byDate = [...trades].sort((a, b) => a.date.getTime() - b.date.getTime() || (a.tradeType === "BUY" ? -1 : 1));
-  for (const t of byDate) {
-    const s = statements.get(t.accountId);
+  for (const t of [...trades].sort(inOrder)) {
+    if (!t.ticker) continue;
+    const s = starts.get(t.accountId);
     if (s && t.date <= statementEnd(s)) continue;
+    const known = statements.get(t.accountId)?.data.positions.find((x) => x.symbol === sameAs(t) || x.symbol === t.ticker) ?? null;
     const short = `${t.accountId}:${sameAs(t)}`;
-    const key = all.has(short) ? short : `${t.accountId}:${t.ticker}`;
+    const key = all.has(short) ? short : `${t.accountId}:${known?.symbol ?? t.ticker}`;
     const p = all.get(key) ?? {
-      accountId: t.accountId, symbol: t.ticker, name: null, assetType: t.assetType, quantity: 0, cost: 0,
-      realised: 0, income: 0, currency: null, priceId: t.ticker, statement: null,
+      accountId: t.accountId, symbol: known?.symbol ?? t.ticker, name: known?.name ?? null, assetType: t.assetType, quantity: 0, cost: 0,
+      realised: 0, income: 0, currency: known?.currency ?? null, priceId: known?.priceId ?? known?.symbol ?? t.ticker, statement: known,
     };
     const rate = t.fxRate ?? 1;
     if (!p.statement) p.currency = t.currency ?? p.currency;
-    if (t.tradeType === "BUY") {
+    const worth = t.quantity * t.pricePerUnit * rate;
+    if (t.tradeType === "BUY" || t.tradeType === "REWARD") {
+      // A reward counts as income, and then as if it had been bought at that day's price.
       p.quantity += t.quantity;
-      p.cost += (t.quantity * t.pricePerUnit + t.fees) * rate;
-    } else {
+      p.cost += worth + t.fees * rate;
+      if (t.tradeType === "REWARD") p.income += worth;
+    } else if (t.tradeType === "DIVIDEND") {
+      p.income += worth - t.tax * rate;
+    } else if (t.tradeType === "SELL" || t.tradeType === "FEE") {
       const share = p.quantity > 0 ? Math.min(t.quantity / p.quantity, 1) : 0;
       const soldCost = p.cost * share;
-      p.realised += (t.quantity * t.pricePerUnit - t.fees) * rate - soldCost;
+      p.realised += (t.tradeType === "SELL" ? worth - t.fees * rate : 0) - soldCost;
       p.cost -= soldCost;
       p.quantity = Math.max(p.quantity - t.quantity, 0);
     }

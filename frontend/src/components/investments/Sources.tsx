@@ -4,7 +4,7 @@ import { ReactNode, useState } from "react";
 import { Section } from "@/components/planner/Section";
 import { plural } from "@/lib/date";
 import { fmtIn, getDisplayCurrency } from "@/lib/format";
-import { accountName, amount, exact, Holding, inAccount, longDay, PartProps, whole } from "@/lib/investments";
+import { accountName, amount, cell, cellChange, exact, Check, Holding, inAccount, longDay, PartProps, whole } from "@/lib/investments";
 import { Table } from "./charts";
 
 /** "today 16:42", or the day when it is older. */
@@ -41,7 +41,7 @@ export function Sources({ data, account }: PartProps) {
               name: "Units",
               value: plural(held.length, "holding"),
               from: accounts.map((a) => (
-                <Source key={a.id} name={a.name}>{a.statementDate ? `Statement of ${longDay(a.statementDate)}, ${a.since.trades ? plural(a.since.trades, "trade") : "no trades"} since` : plural(a.since.trades, "trade")}</Source>
+                <Source key={a.id} name={a.name}>{starts(a) ? `Statement of ${longDay(a.statementDate!)}, ${a.since.trades ? plural(a.since.trades, "trade") : "no trades"} since` : `${plural(a.since.trades, "trade")} in Hive`}</Source>
               )),
             },
             {
@@ -64,7 +64,7 @@ export function Sources({ data, account }: PartProps) {
               sign: "+",
               name: "Cash",
               value: whole(cash),
-              from: accounts.map((a) => <Source key={a.id} name={a.name}>{a.statementDate ? "Statement, then trades, transfers, income and fees" : "Transfers, trades, income and fees"}</Source>),
+              from: accounts.map((a) => <Source key={a.id} name={a.name}>{starts(a) ? "Statement, then trades, deposits, income and fees" : "Your deposits, trades, income and fees in Hive"}</Source>),
             },
             { sign: "=", name: "Total", value: whole(data.views[account].value), from: [] },
           ]}
@@ -81,9 +81,11 @@ export function Sources({ data, account }: PartProps) {
 
       {held.length > 0 && <OneHolding held={held} data={data} account={account} />}
 
+      {accounts.map((a) => a.check && <Comparison key={a.id} name={accounts.length > 1 || account !== "all" ? a.name : "Your entries"} check={a.check} />)}
+
       <Section title="What updates, and when">
         <Table head={["", <Left key="from">Comes from</Left>, <Left key="when">Updates</Left>]}>
-          {GROUPS.map((g) => g.rows.map(([what, from], i) => (
+          {groups(accounts.filter(starts).map((a) => a.name)).map((g) => g.rows.map(([what, from], i) => (
             <tr key={what} className="align-top">
               <th scope="row" className="min-w-36">{what}</th>
               <td className="left !whitespace-normal min-w-36 text-fg-2">{from}</td>
@@ -96,22 +98,48 @@ export function Sources({ data, account }: PartProps) {
   );
 }
 
-const GROUPS: { when: string; rows: [what: string, from: string][] }[] = [
+/** The account counts from its statement, with later entries on top. */
+const starts = (a: PartProps["data"]["accounts"][number]) => a.statementDate !== null && !a.check;
+
+/** Entries up to the statement's day next to the statement. */
+function Comparison({ name, check }: { name: string; check: Check }) {
+  return (
+    <Section title={`${name} against its statement`} side={longDay(check.date)}>
+      <Table head={["", "Your entries", "Statement", "Difference"]}>
+        <tr>
+          <th scope="row">Holdings with the same units</th>
+          <td>{check.holdings - check.units.length} of {check.holdings}</td><td /><td />
+        </tr>
+        {check.units.slice(0, 20).map((u) => (
+          <tr key={u.name}><th scope="row">{u.name}, units</th><td>{amount(u.entries)}</td><td>{amount(u.statement)}</td><td>{u.entries > u.statement ? "+" : "−"}{amount(Math.abs(u.entries - u.statement))}</td></tr>
+        ))}
+        {check.money.map((m) => (
+          <tr key={m.name}><th scope="row">{m.name}</th><td>{cell(m.entries)}</td><td>{cell(m.statement)}</td><td className="text-fg font-medium">{Math.abs(m.entries - m.statement) < 0.05 ? "None" : cellChange(m.entries - m.statement)}</td></tr>
+        ))}
+      </Table>
+    </Section>
+  );
+}
+
+/** `fromStatement`: names of the accounts that start from a statement. */
+const groups = (fromStatement: string[]): { when: string; rows: [what: string, from: string][] }[] => {
+  const also = fromStatement.length ? `, after the statement for ${fromStatement.join(" and ")}` : "";
+  return [
   {
     when: "By itself, when you open the page",
     rows: [
       ["Share and fund prices", "Yahoo Finance, at most every 15 minutes"],
       ["Coin prices", "CoinGecko, at most every 15 minutes"],
       ["Exchange rates", "Yahoo Finance, at most every hour"],
-      ["Value chart", "The statement’s history, then one point for each day you open the page"],
+      ["Value chart", "The history in the statement, then one point for each day you open the page"],
     ],
   },
   {
     when: "When you add something",
     rows: [
-      ["Units and cost", "The statement, then your trades"],
-      ["Cash and money put in", "The statement, then your transfers, trades, income and fees"],
-      ["Dividends, yield and fees", "The statement, then what you record"],
+      ["Units and cost", `Your trades and rewards${also}`],
+      ["Cash and money put in", `Your deposits, transfers, trades, income and fees${also}`],
+      ["Dividends, yield and fees", `What you record${also}`],
     ],
   },
   {
@@ -122,7 +150,8 @@ const GROUPS: { when: string; rows: [what: string, from: string][] }[] = [
       ["Index fund comparison", "The statement"],
     ],
   },
-];
+  ];
+};
 
 const Left = ({ children }: { children: ReactNode }) => <span className="block text-left">{children}</span>;
 

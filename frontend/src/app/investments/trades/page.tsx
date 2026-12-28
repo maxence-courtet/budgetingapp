@@ -38,6 +38,7 @@ interface Trade {
   quantity: number;
   pricePerUnit: number;
   fees: number;
+  tax: number;
   /** Currency of price and fees; null = the user's currency. */
   currency: string | null;
   /** 1 unit of `currency` in the user's currency on the trade date. */
@@ -50,7 +51,19 @@ interface Trade {
 // ─── Constants ───────────────────────────────────────────────────────────────
 
 const ASSET_TYPES = ["STOCK", "ETF", "CRYPTO", "OTHER"] as const;
-const TRADE_TYPES = ["BUY", "SELL"] as const;
+
+/** What can be recorded. `units`: about units of an investment. `sign`: what it does to the account's cash. */
+const KINDS: Record<string, { label: string; units?: boolean; ticker?: boolean; tax?: boolean; sign: 1 | -1 | 0; note?: string }> = {
+  BUY: { label: "Buy", units: true, ticker: true, sign: -1 },
+  SELL: { label: "Sell", units: true, ticker: true, sign: 1 },
+  DIVIDEND: { label: "Dividend", ticker: true, tax: true, sign: 1 },
+  REWARD: { label: "Reward in units", units: true, ticker: true, sign: 0, note: "Staking, yield or bonus paid in coins or shares. It counts as income at that day’s price." },
+  INCOME: { label: "Other income", tax: true, sign: 1, note: "Interest, for example. Say what it is under Notes." },
+  FEE: { label: "Account fee", sign: -1, note: "Custody, for example. A trade’s own fees go on the trade." },
+  DEPOSIT: { label: "Deposit", sign: 1, note: "Money from outside Hive. If it came from one of your accounts here, record a transfer instead." },
+  WITHDRAWAL: { label: "Withdrawal", sign: -1, note: "Money that left Hive. If it went to one of your accounts here, record a transfer instead." },
+};
+const kindOf = (type: string) => KINDS[type] ?? KINDS.BUY;
 
 /** A fresh form; the date is today in the user's timezone, computed when the form is reset. */
 const blankForm = () => ({
@@ -62,6 +75,7 @@ const blankForm = () => ({
   quantity: "",
   pricePerUnit: "",
   fees: "",
+  tax: "",
   /** "" = the user's own currency. */
   currency: "",
   fxRate: "",
@@ -70,9 +84,31 @@ const blankForm = () => ({
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-/** What a buy cost (fees added) or a sell brought in (fees taken off). */
-function totalCost(quantity: number, price: number, fees: number, tradeType = "BUY") {
-  return tradeType === "SELL" ? quantity * price - fees : quantity * price + fees;
+/** What moved: a buy's cost with its fees, what a sell or a dividend brought in after fees and tax, or the amount. */
+function totalOf(tradeType: string, quantity: number, price: number, fees: number, tax: number) {
+  const gross = quantity * price;
+  return tradeType === "BUY" ? gross + fees : gross - fees - tax;
+}
+const entries = (n: number) => `${n} ${n === 1 ? "entry" : "entries"}`;
+const number = (s: string) => parseFloat(s || "0") || 0;
+/** An entry about cash is one unit of its amount. */
+const formTotal = (f: TradeForm) => {
+  const k = kindOf(f.tradeType);
+  if (!f.pricePerUnit || (k.units && !f.quantity)) return null;
+  return totalOf(f.tradeType, k.units ? number(f.quantity) : 1, number(f.pricePerUnit), k.units ? number(f.fees) : 0, k.tax ? number(f.tax) : 0);
+};
+/** The fields of an entry for the API; those its kind doesn't have are left at nothing. */
+function entryFields(f: TradeForm) {
+  const k = kindOf(f.tradeType);
+  return {
+    tradeType: f.tradeType,
+    ticker: k.ticker ? f.ticker.trim().toUpperCase() : "",
+    assetType: k.ticker ? f.assetType : "OTHER",
+    quantity: k.units ? number(f.quantity) : 1,
+    pricePerUnit: number(f.pricePerUnit),
+    fees: k.units ? number(f.fees) : 0,
+    tax: k.tax ? number(f.tax) : 0,
+  };
 }
 
 type TradeForm = ReturnType<typeof blankForm>;
@@ -82,7 +118,8 @@ const inputCls =
 const labelCls = "block text-sm font-medium text-muted mb-1";
 
 function formValid(f: TradeForm) {
-  return Boolean(f.ticker.trim() && f.quantity && f.pricePerUnit && (!f.currency || parseFloat(f.fxRate) > 0));
+  const k = kindOf(f.tradeType);
+  return Boolean((!k.ticker || f.ticker.trim()) && (!k.units || f.quantity) && f.pricePerUnit && (!f.currency || parseFloat(f.fxRate) > 0));
 }
 
 /** Currency fields for the API: the user's own currency is sent as is, a foreign one with its rate. */
@@ -148,79 +185,67 @@ function TradeFields({
       })
       .catch(() => undefined);
   }
-  const total =
-    form.quantity && form.pricePerUnit
-      ? totalCost(parseFloat(form.quantity), parseFloat(form.pricePerUnit), parseFloat(form.fees || "0"), form.tradeType)
-      : null;
+  const total = formTotal(form);
+  const kind = kindOf(form.tradeType);
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
       <div>
-        <span className={labelCls} id={`${idPrefix}-tradeType-label`}>Trade</span>
-        <div
-          role="radiogroup"
-          aria-labelledby={`${idPrefix}-tradeType-label`}
-          className="flex p-1 rounded-xl bg-surface-2"
-        >
-          {TRADE_TYPES.map((t) => (
-            <button
-              key={t}
-              type="button"
-              role="radio"
-              aria-checked={form.tradeType === t}
-              onClick={() => setForm((f) => ({ ...f, tradeType: t }))}
-              className={`flex-1 h-8 rounded-lg text-[13px] font-medium transition-colors ${
-                form.tradeType === t
-                  ? `bg-surface shadow-sm ${t === "BUY" ? "text-pos" : "text-neg"}`
-                  : "text-muted hover:text-fg"
-              }`}
-            >
-              {t === "BUY" ? "Buy" : "Sell"}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <label htmlFor={`${idPrefix}-ticker`} className={labelCls}>Ticker</label>
-        <input
-          id={`${idPrefix}-ticker`}
-          type="text"
-          autoCapitalize="characters"
-          value={form.ticker}
-          onChange={(e) => setForm((f) => ({ ...f, ticker: e.target.value.toUpperCase() }))}
-          onBlur={guessCurrency}
-          className={inputCls}
-          placeholder="e.g. AAPL"
-        />
-      </div>
-
-      <div>
-        <label htmlFor={`${idPrefix}-assetType`} className={labelCls}>Asset type</label>
-        <select id={`${idPrefix}-assetType`} value={form.assetType} onChange={set("assetType")} className={inputCls}>
-          {ASSET_TYPES.map((t) => (
-            <option key={t} value={t}>{t}</option>
+        <label htmlFor={`${idPrefix}-tradeType`} className={labelCls}>Kind</label>
+        <select id={`${idPrefix}-tradeType`} value={form.tradeType} onChange={set("tradeType")} className={inputCls}>
+          {Object.entries(KINDS).map(([k, v]) => (
+            <option key={k} value={k}>{v.label}</option>
           ))}
         </select>
+        {kind.note && <p className="mt-1 text-xs text-muted">{kind.note}</p>}
       </div>
 
-      <div>
-        <label htmlFor={`${idPrefix}-quantity`} className={labelCls}>Quantity</label>
-        <input
-          id={`${idPrefix}-quantity`}
-          type="number"
-          inputMode="decimal"
-          min="0"
-          step="0.000001"
-          value={form.quantity}
-          onChange={set("quantity")}
-          className={inputCls}
-          placeholder="0"
-        />
-      </div>
+      {kind.ticker && (
+        <div>
+          <label htmlFor={`${idPrefix}-ticker`} className={labelCls}>Ticker</label>
+          <input
+            id={`${idPrefix}-ticker`}
+            type="text"
+            autoCapitalize="characters"
+            value={form.ticker}
+            onChange={(e) => setForm((f) => ({ ...f, ticker: e.target.value.toUpperCase() }))}
+            onBlur={guessCurrency}
+            className={inputCls}
+            placeholder="e.g. AAPL"
+          />
+        </div>
+      )}
+
+      {kind.ticker && (
+        <div>
+          <label htmlFor={`${idPrefix}-assetType`} className={labelCls}>Asset type</label>
+          <select id={`${idPrefix}-assetType`} value={form.assetType} onChange={set("assetType")} className={inputCls}>
+            {ASSET_TYPES.map((t) => (
+              <option key={t} value={t}>{t}</option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {kind.units && (
+        <div>
+          <label htmlFor={`${idPrefix}-quantity`} className={labelCls}>Quantity</label>
+          <input
+            id={`${idPrefix}-quantity`}
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="0.000001"
+            value={form.quantity}
+            onChange={set("quantity")}
+            className={inputCls}
+            placeholder="0"
+          />
+        </div>
+      )}
 
       <div>
-        <label htmlFor={`${idPrefix}-price`} className={labelCls}>Price per unit</label>
+        <label htmlFor={`${idPrefix}-price`} className={labelCls}>{kind.units ? "Price per unit" : kind.tax ? "Amount before tax" : "Amount"}</label>
         <input
           id={`${idPrefix}-price`}
           type="number"
@@ -271,22 +296,43 @@ function TradeFields({
         </div>
       )}
 
-      <div>
-        <label htmlFor={`${idPrefix}-fees`} className={labelCls}>
-          Fees <span className="text-faint font-normal">(optional)</span>
-        </label>
-        <input
-          id={`${idPrefix}-fees`}
-          type="number"
-          inputMode="decimal"
-          min="0"
-          step="0.01"
-          value={form.fees}
-          onChange={set("fees")}
-          className={inputCls}
-          placeholder="0.00"
-        />
-      </div>
+      {kind.tax && (
+        <div>
+          <label htmlFor={`${idPrefix}-tax`} className={labelCls}>
+            Tax withheld <span className="text-faint font-normal">(optional)</span>
+          </label>
+          <input
+            id={`${idPrefix}-tax`}
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="0.01"
+            value={form.tax}
+            onChange={set("tax")}
+            className={inputCls}
+            placeholder="0.00"
+          />
+        </div>
+      )}
+
+      {kind.units && (
+        <div>
+          <label htmlFor={`${idPrefix}-fees`} className={labelCls}>
+            Fees <span className="text-faint font-normal">(optional)</span>
+          </label>
+          <input
+            id={`${idPrefix}-fees`}
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="0.01"
+            value={form.fees}
+            onChange={set("fees")}
+            className={inputCls}
+            placeholder="0.00"
+          />
+        </div>
+      )}
 
       <div>
         <label htmlFor={`${idPrefix}-date`} className={labelCls}>Date</label>
@@ -325,7 +371,7 @@ function TradeFields({
       </div>
 
       <p className="sm:col-span-2 lg:col-span-3 text-sm text-muted" aria-live="polite">
-        {form.tradeType === "SELL" ? "Added to the account's cash" : "Taken from the account's cash"}{" "}
+        {kind.sign > 0 ? "Added to the account's cash" : kind.sign < 0 ? "Taken from the account's cash" : "Counted as income"}{" "}
         <span className="font-mono font-semibold text-fg">{total == null || isNaN(total) ? "—" : fmtIn(total, tradeCurrency)}</span>
         {foreign && total != null && !isNaN(total) && parseFloat(form.fxRate) > 0 && (
           <span className="font-mono text-fg-2"> = {fmt(total * parseFloat(form.fxRate))}</span>
@@ -342,6 +388,7 @@ export default function TradesPage() {
   const [trades, setTrades] = useState<Trade[]>([]);
   const [filterTicker, setFilterTicker] = useState("");
   const [filterAccount, setFilterAccount] = useState("");
+  const [filterType, setFilterType] = useState("");
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -403,19 +450,14 @@ export default function TradesPage() {
   };
 
   const handleCreate = async () => {
-    if (!form.ticker.trim() || !form.quantity || !form.pricePerUnit) return;
+    if (!formValid(form)) return;
     setSaving(true);
     setError("");
     try {
       await createTrade({
-        ticker: form.ticker.trim().toUpperCase(),
-        assetType: form.assetType,
-        tradeType: form.tradeType,
+        ...entryFields(form),
         accountId: form.accountId || undefined,
         date: form.date,
-        quantity: parseFloat(form.quantity),
-        pricePerUnit: parseFloat(form.pricePerUnit),
-        fees: parseFloat(form.fees || "0"),
         ...moneyFields(form, baseCurrency),
         notes: form.notes.trim() || undefined,
       });
@@ -441,6 +483,7 @@ export default function TradesPage() {
       quantity: String(trade.quantity),
       pricePerUnit: String(trade.pricePerUnit),
       fees: String(trade.fees ?? 0),
+      tax: String(trade.tax ?? 0),
       currency: trade.currency && trade.currency !== baseCurrency ? trade.currency : "",
       fxRate: trade.fxRate != null ? String(trade.fxRate) : "",
       notes: trade.notes ?? "",
@@ -454,19 +497,14 @@ export default function TradesPage() {
   };
 
   const handleUpdate = async () => {
-    if (!editingId || !editForm.ticker.trim() || !editForm.quantity || !editForm.pricePerUnit) return;
+    if (!editingId || !formValid(editForm)) return;
     setSaving(true);
     setError("");
     try {
       await updateTrade(editingId, {
-        ticker: editForm.ticker.trim().toUpperCase(),
-        assetType: editForm.assetType,
-        tradeType: editForm.tradeType,
+        ...entryFields(editForm),
         accountId: editForm.accountId || undefined,
         date: editForm.date,
-        quantity: parseFloat(editForm.quantity),
-        pricePerUnit: parseFloat(editForm.pricePerUnit),
-        fees: parseFloat(editForm.fees || "0"),
         ...moneyFields(editForm, baseCurrency),
         notes: editForm.notes.trim() || null, // null clears the note
       });
@@ -495,6 +533,7 @@ export default function TradesPage() {
 
   const visibleTrades = trades.filter(
     (t) =>
+      (!filterType || t.tradeType === filterType) &&
       (!filterTicker.trim() || t.ticker.includes(filterTicker.trim().toUpperCase())) &&
       (!filterAccount || t.account?.id === filterAccount)
   );
@@ -518,7 +557,7 @@ export default function TradesPage() {
               className="flex items-center gap-1.5 px-4 py-2 text-sm font-medium bg-accent text-accent-ink rounded-xl hover:bg-accent-hover transition-colors"
             >
               <Plus size={16} aria-hidden="true" />
-              New trade
+              New entry
             </button>
           ) : null
         }
@@ -530,7 +569,7 @@ export default function TradesPage() {
 
       {showCreate && (
         <section aria-labelledby="new-trade-h" className="bg-surface border border-line rounded-2xl p-4 sm:p-6">
-          <h2 id="new-trade-h" className="text-base font-semibold text-fg mb-4">New trade</h2>
+          <h2 id="new-trade-h" className="text-base font-semibold text-fg mb-4">New entry</h2>
           <TradeFields
             idPrefix="create"
             form={form}
@@ -544,7 +583,7 @@ export default function TradesPage() {
               disabled={saving || !formValid(form)}
               className="flex-1 sm:flex-none px-4 py-2 text-sm font-medium bg-accent text-accent-ink rounded-xl hover:bg-accent-hover disabled:opacity-50 transition-colors"
             >
-              {saving ? "Saving…" : "Save trade"}
+              {saving ? "Saving…" : "Save entry"}
             </button>
             <button
               onClick={resetCreateForm}
@@ -559,9 +598,9 @@ export default function TradesPage() {
       {trades.length === 0 ? (
         !showCreate && (
           <EmptyState
-            message="No trades recorded yet."
+            message="No trades, deposits or dividends recorded yet."
             cta={{
-              label: "Add your first trade",
+              label: "Add your first entry",
               onClick: () => {
                 resetCreateForm();
                 setShowCreate(true);
@@ -595,27 +634,43 @@ export default function TradesPage() {
                 ))}
               </select>
             </label>
+            {new Set(trades.map((t) => t.tradeType)).size > 1 && (
+              <label className="flex-1 min-w-[8rem] sm:flex-none">
+                <span className="sr-only">Filter by kind</span>
+                <select
+                  value={filterType}
+                  onChange={(e) => setFilterType(e.target.value)}
+                  className="block w-full sm:w-44 border border-line-strong rounded-xl px-3 py-2 text-sm bg-surface text-fg focus:outline-none focus:ring-2 focus:ring-accent"
+                >
+                  <option value="">All kinds</option>
+                  {Object.entries(KINDS).filter(([k]) => trades.some((t) => t.tradeType === k)).map(([k, v]) => (
+                    <option key={k} value={k}>{v.label}</option>
+                  ))}
+                </select>
+              </label>
+            )}
             <span className="w-full sm:w-auto sm:ml-auto text-xs text-muted">
               {visibleTrades.length === trades.length
-                ? `${trades.length} trade${trades.length === 1 ? "" : "s"}`
-                : `${visibleTrades.length} of ${trades.length} trades`}
+                ? entries(trades.length)
+                : `${visibleTrades.length} of ${entries(trades.length)}`}
             </span>
           </div>
 
           <div className="bg-surface border border-line rounded-2xl overflow-hidden">
             {visibleTrades.length === 0 ? (
-              <p className="px-5 py-10 text-center text-sm text-muted">No trades match these filters.</p>
+              <p className="px-5 py-10 text-center text-sm text-muted">Nothing matches these filters.</p>
             ) : (
               <ul role="list" className="divide-y divide-line">
                 {visibleTrades.map((trade) => {
                   const date = new Date(trade.date);
-                  const isBuy = trade.tradeType === "BUY";
-                  const total = totalCost(trade.quantity, trade.pricePerUnit, trade.fees ?? 0, trade.tradeType);
+                  const kind = kindOf(trade.tradeType);
+                  const what = trade.ticker || trade.notes || kind.label;
+                  const total = totalOf(trade.tradeType, trade.quantity, trade.pricePerUnit, trade.fees ?? 0, trade.tax ?? 0);
 
                   if (editingId === trade.id) {
                     return (
                       <li key={trade.id} className="p-4 sm:p-5 bg-surface-2/50">
-                        <h3 className="text-sm font-semibold text-fg mb-4">Edit {trade.ticker} trade</h3>
+                        <h3 className="text-sm font-semibold text-fg mb-4">Edit {what}</h3>
                         <TradeFields
                           idPrefix={`edit-${trade.id}`}
                           form={editForm}
@@ -640,14 +695,14 @@ export default function TradesPage() {
                           <div className="ml-auto">
                             {deleteConfirm === trade.id ? (
                               <ConfirmDelete
-                                label="Delete trade?"
+                                label="Delete this entry?"
                                 onConfirm={() => handleDelete(trade.id)}
                                 onCancel={() => setDeleteConfirm(null)}
                               />
                             ) : (
                               <button
                                 onClick={() => setDeleteConfirm(trade.id)}
-                                aria-label={`Delete ${trade.ticker} trade`}
+                                aria-label={`Delete ${what}`}
                                 className="flex items-center gap-1.5 h-9 px-3 text-sm font-medium text-neg rounded-xl hover:bg-surface-2 transition-colors"
                               >
                                 <Trash2 size={15} aria-hidden="true" />
@@ -665,7 +720,7 @@ export default function TradesPage() {
                       <button
                         type="button"
                         onClick={() => startEdit(trade)}
-                        aria-label={`Edit ${trade.tradeType === "BUY" ? "buy" : "sell"} of ${trade.ticker} on ${trade.date?.slice(0, 10)}`}
+                        aria-label={`Edit ${kind.label.toLowerCase()}${what === kind.label ? "" : `, ${what},`} on ${trade.date?.slice(0, 10)}`}
                         className="w-full flex items-center gap-3 px-3 sm:px-4 py-3 text-left hover:bg-surface-2 transition-colors"
                       >
                         <span className="w-11 shrink-0 text-center leading-none">
@@ -680,30 +735,31 @@ export default function TradesPage() {
                         <span className="flex-1 min-w-0">
                           <span className="flex items-center gap-2">
                             <span
-                              className={`shrink-0 px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold tracking-[0.04em] ${
-                                isBuy ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"
+                              className={`shrink-0 px-1.5 py-0.5 rounded text-[11px] font-medium ${
+                                trade.tradeType === "BUY" ? "bg-green-100 text-green-700" : trade.tradeType === "SELL" ? "bg-red-100 text-red-700" : "bg-surface-2 text-fg-2"
                               }`}
                             >
-                              {trade.tradeType}
+                              {kind.label}
                             </span>
-                            <span className="text-[15px] font-semibold text-fg truncate">{trade.ticker}</span>
-                            <span className="hidden sm:inline text-xs text-faint">{trade.assetType}</span>
+                            <span className="text-[15px] font-semibold text-fg truncate">{what === kind.label ? "" : what}</span>
+                            <span className="hidden sm:inline text-xs text-faint">{trade.ticker && trade.assetType}</span>
                           </span>
                           <span className="block mt-0.5 text-xs text-muted truncate">
-                            {trade.quantity.toLocaleString("en-US", { maximumFractionDigits: 6 })} × {fmtIn(trade.pricePerUnit, trade.currency)}
+                            {kind.units ? <>{trade.quantity.toLocaleString("en-US", { maximumFractionDigits: 6 })} × </> : null}{fmtIn(trade.pricePerUnit, trade.currency)}
+                            {trade.tax ? <span> − {fmtIn(trade.tax, trade.currency)} tax</span> : null}
                             {trade.fees ? <span className="hidden sm:inline"> + {fmtIn(trade.fees, trade.currency)} fees</span> : null}
                             {trade.currency && trade.currency !== baseCurrency && trade.fxRate ? (
                               <span className="hidden sm:inline"> · 1 {trade.currency} = {fmt(trade.fxRate)}</span>
                             ) : null}
                             {trade.account?.name ? ` · ${trade.account.name}` : ""}
-                            {trade.notes ? <span className="hidden sm:inline"> · {trade.notes}</span> : null}
+                            {trade.notes && trade.notes !== what ? <span className="hidden sm:inline"> · {trade.notes}</span> : null}
                           </span>
                         </span>
                         <span
-                          className={`shrink-0 font-mono text-[15px] font-semibold ${isBuy ? "text-fg" : "text-pos"}`}
-                          title={isBuy ? "Total cost" : "Proceeds"}
+                          className={`shrink-0 font-mono text-[15px] font-semibold ${kind.sign > 0 ? "text-pos" : "text-fg"}`}
+                          title={kind.sign > 0 ? "Added to cash" : kind.sign < 0 ? "Taken from cash" : "Value that day"}
                         >
-                          {isBuy ? "−" : "+"}
+                          {kind.sign > 0 ? "+" : kind.sign < 0 ? "−" : ""}
                           {fmt(total * (trade.fxRate ?? 1))}
                         </span>
                         <Pencil size={14} className="hidden sm:block shrink-0 text-faint" aria-hidden="true" />

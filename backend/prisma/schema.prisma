@@ -198,10 +198,16 @@ model InvestmentTrade {
   id           String   @id @default(uuid())
   ticker       String   // e.g. "AAPL", "BTC-USD"
   assetType    String   // "STOCK" | "ETF" | "CRYPTO" | "OTHER"
-  tradeType    String   // "BUY" | "SELL"
+  // BUY, SELL, DIVIDEND, REWARD (units received), INCOME, FEE, DEPOSIT, WITHDRAWAL: services/portfolio.ts says what each does.
+  // Entries that only move cash have quantity 1 and the amount as price; without an investment, ticker is "".
+  tradeType    String
   quantity     Float
   pricePerUnit Float
   fees         Float    @default(0)
+  // Tax withheld from a dividend or other income.
+  tax          Float    @default(0)
+  // What the fees are made of, by name; null = not known.
+  feeParts     Json?
   // Currency of pricePerUnit and fees (ISO code); null = the user's currency (trades from before currencies).
   currency     String?
   // Value of 1 unit of `currency` in the user's currency on the trade date; null = 1.

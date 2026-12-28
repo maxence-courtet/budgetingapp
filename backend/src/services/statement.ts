@@ -35,6 +35,8 @@ export interface StatementPosition {
 }
 
 export interface StatementData {
+  /** True: the account is worked out from its own entries, and this statement is only compared with them. */
+  check?: boolean;
   cash: { currency: string; amount: number; rate: number }[];
   positions: StatementPosition[];
   /** Money put in (positive) and taken out (negative). */
@@ -115,6 +117,7 @@ export function readStatement(body: any): StatementInput {
     };
   });
   const data: StatementData = {
+    ...(body.check === true ? { check: true } : {}),
     positions,
     cash: list(body.cash, "cash", 50).map((c) => ({
       currency: code(c.currency, "cash.currency"),

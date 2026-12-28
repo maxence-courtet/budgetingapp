@@ -146,6 +146,7 @@ All feature work is on `feature/life-hub-expansion`. **Never merge or push direc
 ### Phase 12 — Investments dashboard
 - `/investments` has seven views in the URL (`?view=`): overview, holdings, analysis, income and fees, tax, target mix, sources (where each number comes from and how fresh it is). All read `GET /api/investments/dashboard`.
 - **Statement** (`InvestmentStatement`, one per investment account): what the broker says the account holds on a day, with its deposits, income, fees and year-end values. `PUT /api/investments/statements/:accountId`; fields in `backend/src/services/statement.ts`. Trades and transactions dated up to that day are already in it; later ones are added on top.
+- An account can instead be worked out from its own entries (`InvestmentTrade`: buys, sells, dividends, rewards in units, other income, fees, deposits, withdrawals; `tradeCash` and `unitsOf` in `services/portfolio.ts` say what each does). Its statement then has `check: true`: it only adds facts about the holdings, and the Sources view shows how it differs from the entries.
 - **Values** (`InvestmentValue`): value and money put in per account and day. A statement brings its history; after that a day is recorded when the page is opened.
 - Prices: Yahoo for tickers, CoinGecko for a position with `priceId: "coingecko:<id>"`, else the statement's own price. `?prices=statement` values everything at statement prices, to compare with the broker.
 - `dev/sample-investments.mjs` makes up the demo data. Never commit real holdings: the repository is public.
