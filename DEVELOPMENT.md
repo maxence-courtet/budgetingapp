@@ -135,7 +135,9 @@ All feature work is on `feature/life-hub-expansion`. **Never merge or push direc
 
 ### Phase 11 — Planner (preview)
 - Models `Area`, `Project`, `Task`; goals can belong to an area. Routes under `/api/planner` (`backend/src/routes/planner.ts`).
-- Pages `/planner/today`, `/planner/plan` (week and all tasks) and `/planner/areas`.
+- Pages `/planner/today`, `/planner/plan` (week, all tasks and done) and `/planner/areas`.
+- Goal progress has one source, `backend/src/services/goalProgress.ts`: the measured value when there is a target, otherwise tasks done. Every goal the API returns carries it as `progress`; pages show that and don't compute their own.
+- Tasks are changed through `usePlanner()`: changes show at once, roll back when they don't save, and offer Undo through `showNotice()`. `openTask()` opens the task window from any page (also `N`). `lib/taskText.ts` reads a day at the end of a new task ("call mum tomorrow").
 - Assistant tools in `frontend/src/mcp/tools/planner.ts`. Tasks are written directly, without the approval step habits and fitness have.
 - In preview: only the emails in the backend's `PLANNER_ACCESS` (comma-separated, `*` = everyone) have it; unset = nobody.
   They turn it on in Settings → Your Hive. Everyone else sees no menu, no switch and no tools. The dev environment sets `*`.

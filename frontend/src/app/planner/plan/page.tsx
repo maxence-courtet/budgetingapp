@@ -1,22 +1,24 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { localISO } from "@/lib/date";
 import { addDays } from "@/lib/habitStats";
-import { mondayOf, showDay, Task, taskParent } from "@/lib/planner";
+import { isInbox, mondayOf, relativeDay, showDay, Task, taskParent } from "@/lib/planner";
 import { LoadingState } from "@/components/ui/LoadingState";
+import { LoadFailed } from "@/components/ui/LoadFailed";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { Section } from "@/components/planner/Section";
 import { TaskCheck, TaskRow } from "@/components/planner/TaskRow";
-import { TaskEditor, PRIMARY } from "@/components/planner/TaskEditor";
+import { openTask } from "@/components/planner/NewTask";
 import { usePlanner, Planner } from "@/components/planner/usePlanner";
 
 const VIEWS = [
   { id: "week", label: "Week" },
   { id: "tasks", label: "All tasks" },
+  { id: "done", label: "Done" },
 ];
 
 export default function PlanPage() {
@@ -29,10 +31,11 @@ export default function PlanPage() {
 
 function Plan() {
   const planner = usePlanner();
-  const [editing, setEditing] = useState<Partial<Task> | null>(null);
-  const view = useSearchParams().get("view") === "tasks" ? "tasks" : "week";
+  const asked = useSearchParams().get("view");
+  const view = VIEWS.some((v) => v.id === asked) ? asked : "week";
 
   if (planner.loading) return <LoadingState message="Loading your plan..." />;
+  if (planner.failed) return <LoadFailed what="Your plan" onRetry={planner.retry} />;
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -49,29 +52,81 @@ function Plan() {
             </Link>
           ))}
         </nav>
-        <button type="button" onClick={() => setEditing({})} className={`${PRIMARY} flex items-center gap-1.5`}>
-          <Plus size={16} aria-hidden="true" /> New task
-        </button>
       </div>
-      {planner.error && !editing && <ErrorBanner message={planner.error} onDismiss={() => planner.setError("")} />}
-      {view === "week" ? <Week planner={planner} onEdit={setEditing} /> : <AllTasks planner={planner} onEdit={setEditing} />}
-      {editing && <TaskEditor task={editing} planner={planner} onClose={() => setEditing(null)} />}
+      {planner.error && <ErrorBanner message={planner.error} onDismiss={() => planner.setError("")} />}
+      {view === "week" ? <Week planner={planner} /> : view === "tasks" ? <AllTasks planner={planner} /> : <Done planner={planner} />}
     </div>
   );
 }
 
-/** Seven days side by side. An undated task is planned by picking it, then the day. */
-function Week({ planner, onEdit }: { planner: Planner; onEdit: (t: Partial<Task>) => void }) {
-  const { tasks, save } = planner;
+/**
+ * Seven days side by side. A task is planned by picking it below, then the day, or by dragging it: between days, up
+ * from the lists, or down to have no day.
+ */
+function Week({ planner }: { planner: Planner }) {
+  const { tasks, toggle, move, loadDone } = planner;
   const today = localISO();
   const [shift, setShift] = useState(0);
   const [picked, setPicked] = useState<Task | null>(null);
   const monday = addDays(mondayOf(today), shift * 7);
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
-  const loose = tasks.filter((t) => !t.date && !t.completedAt);
+  const open = tasks.filter((t) => !t.completedAt);
+  const lists = [
+    // Late tasks of the week shown are already in its columns, in red.
+    { title: "Late", list: open.filter((t) => t.date && t.date < today && !days.includes(t.date)) },
+    { title: "Not planned yet", list: open.filter((t) => !t.date) },
+  ];
+  /** The task being dragged, and the day (or "none") it is over. */
+  const [dragged, setDragged] = useState<Task | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+
+  useEffect(() => {
+    loadDone({ from: monday, to: addDays(monday, 6) });
+  }, [loadDone, monday]);
+
+  useEffect(() => {
+    if (!picked) return;
+    const cancel = (e: KeyboardEvent) => e.key === "Escape" && setPicked(null);
+    window.addEventListener("keydown", cancel);
+    return () => window.removeEventListener("keydown", cancel);
+  }, [picked]);
+
+  const drag = (t: Task) => ({
+    draggable: !t.completedAt,
+    onDragStart: (e: React.DragEvent) => {
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", t.title);
+      setPicked(null);
+      setDragged(t);
+    },
+    onDragEnd: () => {
+      setDragged(null);
+      setOver(null);
+    },
+  });
+  /** Somewhere a task can be dropped: a day from today on, or null for no day. */
+  const drop = (day: string | null) => {
+    if (!dragged || dragged.date === day || (day && day < today)) return {};
+    const here = day ?? "none";
+    return {
+      onDragOver: (e: React.DragEvent) => {
+        e.preventDefault();
+        if (over !== here) setOver(here);
+      },
+      onDragLeave: (e: React.DragEvent) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver((o) => (o === here ? null : o));
+      },
+      onDrop: (e: React.DragEvent) => {
+        e.preventDefault();
+        move(dragged, day);
+        setDragged(null);
+        setOver(null);
+      },
+    };
+  };
 
   async function place(day: string) {
-    if (picked && (await save(picked.id, { date: day }))) setPicked(null);
+    if (picked && (await move(picked, day))) setPicked(null);
   }
 
   return (
@@ -88,7 +143,8 @@ function Week({ planner, onEdit }: { planner: Planner; onEdit: (t: Partial<Task>
             <section
               key={d}
               aria-label={showDay(d, { weekday: "long", day: "numeric", month: "long" })}
-              className={`group/day flex flex-col min-w-0 px-2 pt-2 pb-3 sm:min-h-72 border-t-2 ${d === today ? "border-t-[#257de0]" : "border-t-transparent"}`}
+              {...drop(d)}
+              className={`group/day flex flex-col min-w-0 px-2 pt-2 pb-3 sm:min-h-72 border-t-2 ${d === today ? "border-t-[#257de0]" : "border-t-transparent"} ${over === d ? "bg-surface-2" : ""}`}
             >
               <header className="flex items-baseline justify-between mb-2">
                 <span className={`text-xl font-semibold ${d < today ? "text-faint" : "text-fg"}`}>{showDay(d, { day: "numeric" })}</span>
@@ -96,9 +152,9 @@ function Week({ planner, onEdit }: { planner: Planner; onEdit: (t: Partial<Task>
               </header>
               <ul>
                 {tasks.filter((t) => t.date === d).map((t) => (
-                  <li key={t.id} className="flex gap-2 py-2 border-t border-line">
-                    <TaskCheck task={t} onToggle={(done) => save(t.id, { done })} />
-                    <button type="button" onClick={() => onEdit(t)} className="min-w-0 text-left text-[13px] leading-snug">
+                  <li key={t.id} {...drag(t)} className={`flex gap-2 py-2 border-t border-line ${t.completedAt ? "" : "cursor-grab"} ${dragged?.id === t.id ? "opacity-40" : ""}`}>
+                    <TaskCheck task={t} onToggle={(done) => toggle(t, done)} />
+                    <button type="button" onClick={() => openTask(t)} className="min-w-0 text-left text-[13px] leading-snug">
                       <span className={`block break-words ${t.completedAt ? "line-through text-faint" : t.date! < today ? "text-loss" : "text-fg"}`}>{t.title}</span>
                       <span className="block text-xs text-muted break-words">{taskParent(t)}</span>
                     </button>
@@ -106,11 +162,11 @@ function Week({ planner, onEdit }: { planner: Planner; onEdit: (t: Partial<Task>
                 ))}
               </ul>
               {picked ? (
-                d >= today && <button type="button" onClick={() => place(d)} className="mt-auto h-9 rounded-md bg-[#1b64be] text-white text-xs font-medium hover:opacity-85">Put it here</button>
+                d >= today && <button type="button" onClick={() => place(d)} className="mt-auto h-9 rounded-md bg-[#1b64be] text-white text-xs font-medium hover:opacity-85">Move to {showDay(d, { weekday: "short", day: "numeric" })}</button>
               ) : (
                 <button
                   type="button"
-                  onClick={() => onEdit({ date: d })}
+                  onClick={() => openTask({ date: d })}
                   aria-label={`Add a task on ${showDay(d, { weekday: "long" })}`}
                   className="mt-auto h-8 flex items-center justify-center text-faint sm:opacity-0 group-hover/day:opacity-100 focus:opacity-100 hover:text-fg"
                 >
@@ -121,39 +177,72 @@ function Week({ planner, onEdit }: { planner: Planner; onEdit: (t: Partial<Task>
           ))}
         </div>
       </div>
-      <Section title="Not planned yet" side={picked ? <button type="button" onClick={() => setPicked(null)} className="underline underline-offset-4">Cancel</button> : loose.length ? "Pick one, then choose a day" : ""}>
-        {loose.length ? (
-          <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-8">
-            {loose.map((t) => (
-              <li key={t.id} className="border-b border-line">
-                <button
-                  type="button"
-                  aria-pressed={picked?.id === t.id}
-                  onClick={() => setPicked(picked?.id === t.id ? null : t)}
-                  className={`w-full flex justify-between gap-3 py-2.5 px-2 -mx-2 rounded-md text-left text-sm ${picked?.id === t.id ? "bg-surface-2 font-medium" : "hover:bg-surface-2"}`}
-                >
-                  <span className="min-w-0">
-                    <span className="block break-words text-fg">{t.title}</span>
-                    <span className="block text-xs text-muted truncate">{taskParent(t)}</span>
-                  </span>
-                  {t.urgent && <span className="shrink-0 font-semibold">Urgent</span>}
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="py-4 text-sm text-muted">Every task has a day.</p>
-        )}
-      </Section>
+      {lists.map(({ title, list }) => {
+        const late = title === "Late";
+        if (late && !list.length) return null;
+        return (
+          <div key={title} {...(late ? {} : drop(null))} className={over === "none" && !late ? "bg-surface-2" : ""}>
+            <Section title={title} side={picked && list.includes(picked) ? <button type="button" onClick={() => setPicked(null)} className="underline underline-offset-4">Cancel</button> : list.length ? "Pick or drag one to a day" : ""}>
+              {list.length ? (
+                <ul className="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-8">
+                  {list.map((t) => (
+                    <li key={t.id} {...drag(t)} className={`flex items-start gap-3 border-b border-line cursor-grab ${dragged?.id === t.id ? "opacity-40" : ""}`}>
+                      <span className="pt-3"><TaskCheck task={t} onToggle={(done) => toggle(t, done)} /></span>
+                      <button
+                        type="button"
+                        aria-pressed={picked?.id === t.id}
+                        onClick={() => setPicked(picked?.id === t.id ? null : t)}
+                        className={`flex-1 min-w-0 flex justify-between gap-3 py-2.5 px-2 rounded-md text-left text-sm ${picked?.id === t.id ? "bg-surface-2 font-medium" : "hover:bg-surface-2"}`}
+                      >
+                        <span className="min-w-0">
+                          <span className="block break-words text-fg">{t.title}</span>
+                          <span className="block text-xs text-muted truncate">{taskParent(t)}</span>
+                        </span>
+                        {late ? <span className="shrink-0 font-semibold text-loss">{relativeDay(t.date!, today)}</span> : t.urgent && <span className="shrink-0 font-semibold">Urgent</span>}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="py-4 text-sm text-muted">{open.length ? "Every open task has a day." : "No open tasks. Press N to add one."}</p>
+              )}
+            </Section>
+          </div>
+        );
+      })}
     </>
   );
 }
 
-function AllTasks({ planner, onEdit }: { planner: Planner; onEdit: (t: Partial<Task>) => void }) {
-  const { tasks, save } = planner;
+/** Finished tasks by the day they were finished, latest first. Un-ticking one opens it again. */
+function Done({ planner }: { planner: Planner }) {
+  const { tasks, loadDone } = planner;
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    loadDone({ limit: "1000" }).finally(() => setLoaded(true));
+  }, [loadDone]);
+
+  const byDay = new Map<string, Task[]>();
+  for (const t of tasks.filter((t) => t.completedAt).sort((a, b) => b.completedAt!.localeCompare(a.completedAt!))) {
+    const day = localISO(new Date(t.completedAt!));
+    byDay.set(day, [...(byDay.get(day) ?? []), t]);
+  }
+  if (!byDay.size) return loaded ? <p className="text-sm text-muted">No finished tasks yet. Tick one and it is kept here.</p> : <LoadingState message="Loading finished tasks..." />;
+  return (
+    <div className="space-y-10">
+      {[...byDay].map(([day, list]) => (
+        <Section key={day} title={relativeDay(day)} side={list.length}>
+          <ul>{list.map((t) => <TaskRow key={t.id} task={t} planner={planner} showDate={false} />)}</ul>
+        </Section>
+      ))}
+    </div>
+  );
+}
+
+function AllTasks({ planner }: { planner: Planner }) {
+  const tasks = planner.current;
   const today = localISO();
   const sunday = addDays(mondayOf(today), 6);
-  const isInbox = (t: Task) => !t.date && !t.goalId && !t.projectId;
   const byDay = (a: Task, b: Task) => (a.date ?? "").localeCompare(b.date ?? "");
   const groups = [
     { title: "Late", list: tasks.filter((t) => t.date && t.date < today).sort(byDay) },
@@ -163,12 +252,12 @@ function AllTasks({ planner, onEdit }: { planner: Planner; onEdit: (t: Partial<T
     { title: "Inbox", list: tasks.filter(isInbox) },
   ].filter((g) => g.list.length);
 
-  if (!groups.length) return <p className="text-sm text-muted">No open tasks.</p>;
+  if (!groups.length) return <p className="text-sm text-muted">No open tasks. Press N to add one.</p>;
   return (
     <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
       {groups.map((g) => (
         <Section key={g.title} title={g.title} side={g.list.filter((t) => !t.completedAt).length}>
-          <ul>{g.list.map((t) => <TaskRow key={t.id} task={t} onToggle={(done) => save(t.id, { done })} onEdit={() => onEdit(t)} />)}</ul>
+          <ul>{g.list.map((t) => <TaskRow key={t.id} task={t} planner={planner} />)}</ul>
         </Section>
       ))}
     </div>

@@ -15,7 +15,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ConfirmDelete } from "@/components/ui/ConfirmDelete";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { GoalMilestones } from "@/components/GoalMilestones";
-import { goalProgress, fraction, milestoneReached, isDecreasing, fmtNum } from "@/lib/goals";
+import { goalFigure, goalPercent, fraction, milestoneReached, isDecreasing, fmtNum } from "@/lib/goals";
 import { plural } from "@/lib/date";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 
@@ -391,8 +391,9 @@ export default function GoalsPage() {
           {filteredGoals.map((goal: any) => {
             const hasTarget = goal.targetValue != null && (goal.targetValue > 0 || isDecreasing(goal));
             const current = goal.currentValue ?? 0;
-            const target = goal.targetValue ?? 0;
-            const { pct, decreasing } = goalProgress(goal);
+            const pct = goalPercent(goal);
+            const decreasing = isDecreasing(goal);
+            const hasBar = hasTarget || goal.tasksTotal > 0;
             const finished = goal.status !== "ACTIVE";
             const unitSuffix = goal.unit ? ` ${goal.unit}` : "";
 
@@ -528,14 +529,12 @@ export default function GoalsPage() {
                     )}
 
                     {/* Progress bar */}
-                    {hasTarget && (
+                    {hasBar && (
                       <div>
                         <div className="flex justify-between items-baseline gap-2 mb-1.5">
                           <span className="font-mono text-sm text-fg">
-                            {decreasing
-                              ? `${fmtNum(current)} → ${fmtNum(target)}${unitSuffix}`
-                              : `${fmtNum(current)} / ${fmtNum(target)}${unitSuffix}`}
-                            {decreasing && <span className="text-xs text-muted"> from {fmtNum(goal.startValue)}</span>}
+                            {goalFigure(goal)}
+                            {hasTarget && goal.startValue != null && <span className="text-xs text-muted"> from {fmtNum(goal.startValue)}</span>}
                           </span>
                           <span className="font-mono text-sm font-medium text-fg-2">{pct}%</span>
                         </div>

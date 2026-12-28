@@ -1,12 +1,13 @@
 "use client";
 
 import { addDays } from "@/lib/habitStats";
+import { openTask } from "./NewTask";
 import { goalColour, mondayOf, PlannerGoal, showDay, Task } from "@/lib/planner";
 
 const WEEKS = 12;
 
 /** Open tasks due in each of the next twelve weeks, one block per task in its goal's colour. */
-export function WeeksChart({ tasks, goals, today, onOpen }: { tasks: Task[]; goals: PlannerGoal[]; today: string; onOpen: (t: Task) => void }) {
+export function WeeksChart({ tasks, goals, today }: { tasks: Task[]; goals: PlannerGoal[]; today: string }) {
   const monday = mondayOf(today);
   const weeks = Array.from({ length: WEEKS }, (_, i) => {
     const from = addDays(monday, i * 7);
@@ -32,7 +33,7 @@ export function WeeksChart({ tasks, goals, today, onOpen }: { tasks: Task[]; goa
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() => onOpen(t)}
+                  onClick={() => openTask(t)}
                   title={`${showDay(t.date!)}: ${t.title}`}
                   aria-label={`${showDay(t.date!)}: ${t.title}`}
                   className="mx-auto w-full max-w-5 rounded-[3px] hover:opacity-75"
@@ -44,7 +45,7 @@ export function WeeksChart({ tasks, goals, today, onOpen }: { tasks: Task[]; goa
           </div>
         ))}
       </div>
-      {grey && <p className="mt-1 text-xs text-muted">Grey tasks belong to no goal.</p>}
+      {grey && <p className="mt-1 text-xs text-muted">Grey: no goal</p>}
     </>
   );
 }

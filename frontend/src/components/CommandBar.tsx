@@ -1,11 +1,17 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Search, CornerDownLeft, ArrowRight } from "lucide-react";
 import { navItems, ModuleId } from "@/lib/nav";
 import { usePreferences } from "@/components/PreferencesProvider";
 import { openQuickAdd } from "@/components/QuickAddTransaction";
+import { openTask } from "@/components/planner/NewTask";
+import { createTaskFromText } from "@/components/planner/usePlanner";
+import { getTasks } from "@/lib/api";
+import { localISO } from "@/lib/date";
+import { relativeDay, Task } from "@/lib/planner";
+import { readTask } from "@/lib/taskText";
 
 interface Command {
   id: string;
@@ -24,6 +30,7 @@ export function openCommandBar() {
 }
 
 const ACTIONS: Command[] = [
+  { id: "a-task", label: "Add a task", hint: "Planner", run: () => openTask(), module: "planner" },
   { id: "a-transaction", label: "Add a transaction", hint: "Money", run: openQuickAdd },
   { id: "a-month", label: "Start a new month", hint: "Months", href: "/months" },
   { id: "a-habit", label: "Check in a habit", hint: "Habits", href: "/habits", module: "habits" },
@@ -55,6 +62,9 @@ export function CommandBar() {
   // Phones only: the bar is hidden until the header's search button opens it full screen.
   const [sheet, setSheet] = useState(false);
   const { modules } = usePreferences();
+  const planner = modules.includes("planner");
+  const inPlanner = usePathname().startsWith("/planner") && planner;
+  const [found, setFound] = useState<Task[]>([]);
 
   useEffect(() => {
     function onOpen() {
@@ -80,20 +90,46 @@ export function CommandBar() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // Tasks with these words, open ones first. A failed search only leaves them out.
+  useEffect(() => {
+    const q = query.trim();
+    if (!planner || q.length < 2) return;
+    let stale = false;
+    const t = setTimeout(() => {
+      getTasks({ q, status: "all", limit: "20" })
+        .then((list) => !stale && setFound([...list].sort((a, b) => Number(!!a.completedAt) - Number(!!b.completedAt)).slice(0, 4)))
+        .catch(() => !stale && setFound([]));
+    }, 200);
+    return () => {
+      stale = true;
+      clearTimeout(t);
+    };
+  }, [query, planner]);
+
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
     const all = [...ACTIONS, ...PAGES].filter((c) => !c.module || modules.includes(c.module));
     const matches = q ? all.filter((c) => `${c.label} ${c.hint}`.toLowerCase().includes(q)) : all.slice(0, 8);
     if (q) {
-      matches.push({
+      matches.splice(planner ? 5 : 8);
+      const add: Command[] = [];
+      if (planner) {
+        const { title, date } = readTask(query, localISO());
+        add.push({ id: "add-task", label: `Add task “${title}”`, hint: date ? relativeDay(date) : "Inbox", run: () => createTaskFromText(query) });
+      }
+      const search: Command = {
         id: "search",
         label: `Search transactions for “${query.trim()}”`,
         hint: "Search",
         href: `/search?query=${encodeURIComponent(query.trim())}`,
-      });
+      };
+      // The planner's pages add first; elsewhere Enter keeps searching.
+      matches.push(...(inPlanner ? [...add, search] : [search, ...add]));
+      // Last, because they arrive a moment later: nothing already listed moves under the pointer.
+      if (q.length > 1) matches.push(...found.map((t) => ({ id: `t-${t.id}`, label: t.title, hint: t.completedAt ? "Done" : t.date ? relativeDay(t.date) : "Task", run: () => openTask(t) })));
     }
-    return matches.slice(0, 9);
-  }, [query, modules]);
+    return q ? matches : matches.slice(0, 9);
+  }, [query, modules, planner, inPlanner, found]);
 
   function run(cmd: Command | undefined) {
     if (!cmd) return;

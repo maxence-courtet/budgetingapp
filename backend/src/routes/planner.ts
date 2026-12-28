@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { authMiddleware } from "../middleware/auth";
 import prisma from "../services/prisma";
+import { withProgress } from "../services/goalProgress";
 import { BadRequest, date as parseDate, num, oneOf, text, PROJECT_STATUSES } from "../services/validate";
 
 /** The planner: areas of life, projects, and tasks with an optional day. */
@@ -145,19 +146,15 @@ router.delete("/tasks/:id", async (req, res) => {
 
 // ─── Goals, as the planner shows them ────────────────────────────────────────
 
-/** Active goals with their area and how many of their tasks are done. */
+/** Active goals with their area, how many of their tasks are done, and their progress. */
 router.get("/goals", async (req, res) => {
   const userId = req.userId!;
-  const [goals, counts] = await Promise.all([
-    prisma.goal.findMany({
-      where: { userId, status: "ACTIVE" },
-      select: { id: true, title: true, deadline: true, areaId: true },
-      orderBy: { createdAt: "asc" },
-    }),
-    prisma.task.groupBy({ by: ["goalId"], where: { userId, goalId: { not: null } }, _count: { _all: true, completedAt: true } }),
-  ]);
-  const byGoal = new Map(counts.map((c) => [c.goalId, c._count]));
-  res.json(goals.map((g) => ({ ...g, tasksDone: byGoal.get(g.id)?.completedAt ?? 0, tasksTotal: byGoal.get(g.id)?._all ?? 0 })));
+  const goals = await prisma.goal.findMany({
+    where: { userId, status: "ACTIVE" },
+    select: { id: true, title: true, deadline: true, areaId: true, targetValue: true, currentValue: true, startValue: true, unit: true },
+    orderBy: { createdAt: "asc" },
+  });
+  res.json(await withProgress(userId, goals));
 });
 
 router.patch("/goals/:id", async (req, res) => {

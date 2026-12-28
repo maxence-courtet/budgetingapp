@@ -9,7 +9,10 @@ import { Welcome } from "@/components/Welcome";
 import { SpotlightTour } from "@/components/SpotlightTour";
 import { PlanGate, TrialBanner } from "@/components/PlanGate";
 import { PreferencesProvider } from "@/components/PreferencesProvider";
-import { QuickAddButton, QuickAddTransaction } from "@/components/QuickAddTransaction";
+import { QuickAddTransaction } from "@/components/QuickAddTransaction";
+import { MainAction } from "@/components/MainAction";
+import { NewTask } from "@/components/planner/NewTask";
+import { Notice } from "@/components/ui/Notice";
 
 // The login and consent pages render on their own, without the app navigation.
 const STANDALONE_PAGES = ["/login", "/consent", "/reset-password"];
@@ -34,7 +37,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="flex items-center gap-3 lg:mb-8">
               <CommandBar />
               <div className="hidden lg:block" data-tour="add">
-                <QuickAddButton />
+                <MainAction />
               </div>
             </div>
             <TrialBanner />
@@ -45,6 +48,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
       <BottomNav />
       <QuickAddTransaction />
+      <NewTask />
+      <Notice />
       <Welcome />
       <SpotlightTour />
     </PreferencesProvider>

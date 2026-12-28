@@ -4,6 +4,7 @@ import prisma from "../services/prisma";
 import { netWorthHistory } from "../services/netWorth";
 import { requireModule } from "../services/plans";
 import { findPatterns } from "../services/patterns";
+import { withProgress } from "../services/goalProgress";
 import { compileWeek } from "../services/weeklyReview";
 
 const router = Router();
@@ -95,12 +96,11 @@ export async function buildLifeOverview(userId: string) {
   });
 
   // Goals summary
-  const activeGoals = goals.filter((g) => g.status === "ACTIVE");
+  const activeGoals = await withProgress(userId, goals.filter((g) => g.status === "ACTIVE"));
   const atRiskGoals = activeGoals.filter((g) => {
     if (!g.deadline) return false;
     const daysLeft = (g.deadline.getTime() - Date.now()) / (1000 * 60 * 60 * 24);
-    const progress = g.targetValue ? (g.currentValue ?? 0) / g.targetValue : 0;
-    return daysLeft < 30 && progress < 0.5;
+    return daysLeft < 30 && (g.progress ?? 0) < 0.5;
   });
 
   const { patterns } = await findPatterns(userId, 90);

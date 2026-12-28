@@ -414,6 +414,7 @@ export default function FitnessPage() {
                   {rejectConfirm === entry.id ? (
                     <ConfirmDelete
                       label="Reject and delete?"
+                      action="Reject"
                       onConfirm={() => handleReject(entry.id)}
                       onCancel={() => setRejectConfirm(null)}
                     />

@@ -651,7 +651,7 @@ export default function HabitsPage() {
                   {perfect.has(today)
                     ? "Perfect day — bonus earned"
                     : dailyActive.length
-                    ? `Finish all daily habits for +${PERFECT_DAY_XP} XP`
+                    ? `${active.length - doneTodayCount} to go`
                     : "Add a daily habit to start"}
                 </p>
               </div>

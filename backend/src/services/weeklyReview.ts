@@ -1,6 +1,7 @@
 import prisma from "./prisma";
 import { todayUtc } from "./validate";
 import { findPatterns } from "./patterns";
+import { withProgress } from "./goalProgress";
 
 const DAY_MS = 86_400_000;
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -59,6 +60,7 @@ export async function compileWeek(userId: string, which: "current" | "previous")
   const fitnessByType = new Map<string, typeof fitness>();
   fitness.forEach((f) => fitnessByType.set(f.type, [...(fitnessByType.get(f.type) ?? []), f]));
 
+  const measured = await withProgress(userId, goals);
   const soon = new Date(end.getTime() + 14 * DAY_MS);
   return {
     week: { start: iso(start), end: iso(end), days, complete: which === "previous" },
@@ -90,9 +92,11 @@ export async function compileWeek(userId: string, which: "current" | "previous")
       first: es[0].value,
       last: es[es.length - 1].value,
     })),
-    goals: goals.map((g) => ({
+    goals: measured.map((g) => ({
       title: g.title,
-      progress: g.targetValue ? round((g.currentValue ?? 0) / g.targetValue) : null,
+      progress: g.progress === null ? null : round(g.progress),
+      tasksDone: g.tasksDone,
+      tasksTotal: g.tasksTotal,
       current: g.currentValue,
       target: g.targetValue,
       unit: g.unit,

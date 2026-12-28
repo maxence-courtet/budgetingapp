@@ -22,8 +22,13 @@ export interface PlannerGoal {
   title: string;
   deadline: string | null;
   areaId: string | null;
+  targetValue: number | null;
+  currentValue: number | null;
+  unit: string | null;
   tasksDone: number;
   tasksTotal: number;
+  /** 0 to 1, or null when there is no target and no task yet. */
+  progress: number | null;
 }
 
 export interface Area {
@@ -78,6 +83,9 @@ export function goalColour(goals: PlannerGoal[], goalId: string | null): string 
   const i = goals.findIndex((g) => g.id === goalId);
   return i < 0 ? "color-mix(in oklab, var(--faint) 60%, var(--bg))" : GOAL_COLOURS[i % GOAL_COLOURS.length];
 }
+
+/** Not sorted yet: no day, goal or project. */
+export const isInbox = (t: Task) => !t.date && !t.goalId && !t.projectId;
 
 /** What a task belongs to, for its second line. */
 export const taskParent = (t: Task) => t.goal?.title ?? t.project?.name ?? "";

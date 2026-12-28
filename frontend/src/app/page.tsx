@@ -5,7 +5,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { getAccounts, getMonths, getTransactions, getHabits, getAllHabitLogs, logHabit, getGoals, getNetWorthHistory } from "@/lib/api";
 import { doneDatesByHabit, habitStats, addDays } from "@/lib/habitStats";
-import { goalProgress, isDecreasing, fmtNum } from "@/lib/goals";
+import { goalFigure, goalPercent } from "@/lib/goals";
 import { fmt } from "@/lib/format";
 import { MONTH_NAMES } from "@/lib/constants";
 import { LoadingState } from "@/components/ui/LoadingState";
@@ -35,6 +35,9 @@ interface Goal {
   currentValue: number | null;
   targetValue: number | null;
   startValue?: number | null;
+  tasksDone?: number;
+  tasksTotal?: number;
+  progress?: number | null;
 }
 
 function isoDaysAgo(n: number) {
@@ -217,17 +220,13 @@ export default function Dashboard() {
           ) : (
             <ul className="space-y-4">
               {goals.map((g) => {
-                const pct = g.targetValue != null ? goalProgress(g).pct : 0;
+                const pct = goalPercent(g);
                 return (
                   <li key={g.id} className="space-y-2">
                     <div className="flex justify-between gap-3 text-sm">
                       <span className="font-medium text-fg truncate">{g.title}</span>
                       <span className="font-mono text-xs text-muted shrink-0">
-                        {g.targetValue == null
-                          ? "No target"
-                          : isDecreasing(g)
-                          ? `${fmtNum(g.currentValue)} → ${fmtNum(g.targetValue)}${g.unit ? ` ${g.unit}` : ""}`
-                          : `${fmtNum(g.currentValue)} / ${fmtNum(g.targetValue)}${g.unit ? ` ${g.unit}` : ""}`}
+                        {goalFigure(g)}
                       </span>
                     </div>
                     <div className="h-1.5 rounded-full bg-surface-2 overflow-hidden" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label={g.title}>

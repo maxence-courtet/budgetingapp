@@ -2,6 +2,7 @@ import { Router } from "express";
 import { authMiddleware } from "../middleware/auth";
 import prisma from "../services/prisma";
 import { num, date as parseDate, oneOf, text, GOAL_TYPES, GOAL_STATUSES } from "../services/validate";
+import { withProgress } from "../services/goalProgress";
 
 const router = Router();
 router.use(authMiddleware);
@@ -20,7 +21,7 @@ router.get("/", async (req, res) => {
     include: { fitnessPlan: true, milestones: { orderBy: { dueDate: "asc" } } },
     orderBy: { createdAt: "desc" },
   });
-  res.json(goals);
+  res.json(await withProgress(userId, goals));
 });
 
 // Get single goal
@@ -31,7 +32,7 @@ router.get("/:id", async (req, res) => {
     include: { fitnessPlan: { include: { days: true } }, milestones: { orderBy: { dueDate: "asc" } } },
   });
   if (!goal) return res.status(404).json({ error: "Goal not found" });
-  res.json(goal);
+  res.json((await withProgress(userId, [goal]))[0]);
 });
 
 // Create goal
@@ -60,7 +61,7 @@ router.post("/", async (req, res) => {
     },
     include: { milestones: true },
   });
-  res.status(201).json(goal);
+  res.status(201).json((await withProgress(userId, [goal]))[0]);
 });
 
 // Update goal
@@ -91,7 +92,7 @@ router.put("/:id", async (req, res) => {
     },
     include: { milestones: true },
   });
-  res.json(updated);
+  res.json((await withProgress(userId, [updated]))[0]);
 });
 
 // Update progress
@@ -108,7 +109,7 @@ router.patch("/:id/progress", async (req, res) => {
     data: { currentValue },
     include: { milestones: true },
   });
-  res.json(updated);
+  res.json((await withProgress(userId, [updated]))[0]);
 });
 
 // Delete goal

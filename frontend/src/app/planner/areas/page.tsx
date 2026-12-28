@@ -8,8 +8,10 @@ import {
 import { Area, PlannerGoal, Project, PROJECT_STATUSES, ProjectStatus } from "@/lib/planner";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
+import { LoadFailed } from "@/components/ui/LoadFailed";
 import { ConfirmDelete } from "@/components/ui/ConfirmDelete";
 import { Section } from "@/components/planner/Section";
+import { failure } from "@/components/planner/usePlanner";
 import { FIELD, LABEL, PRIMARY, SECONDARY } from "@/components/planner/TaskEditor";
 
 /** What the form at the top is editing; no id = a new one. */
@@ -20,15 +22,19 @@ export default function AreasPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [goals, setGoals] = useState<PlannerGoal[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<Editing>(null);
 
-  const load = useCallback(async () => {
-    const [a, p, g] = await Promise.all([getAreas(), getProjects(), getPlannerGoals()]);
-    setAreas(a);
-    setProjects(p);
-    setGoals(g);
-  }, []);
+  const load = useCallback(
+    () =>
+      Promise.all([getAreas(), getProjects(), getPlannerGoals()]).then(([a, p, g]) => {
+        setAreas(a);
+        setProjects(p);
+        setGoals(g);
+      }),
+    []
+  );
   /** Runs a change, reloads, and says whether it worked. */
   const run = useCallback(async (change: () => Promise<unknown>) => {
     setError("");
@@ -37,15 +43,18 @@ export default function AreasPage() {
       await load();
       return true;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong");
+      setError(failure("That change wasn’t saved", e));
       return false;
     }
   }, [load]);
-  useEffect(() => {
-    run(async () => undefined).finally(() => setLoading(false));
-  }, [run]);
+  const start = useCallback(() => {
+    load().catch(() => setFailed(true)).finally(() => setLoading(false));
+  }, [load]);
+  useEffect(start, [start]);
 
   if (loading) return <LoadingState message="Loading your areas..." />;
+
+  if (failed) return <LoadFailed what="Your areas" onRetry={() => { setLoading(true); setFailed(false); start(); }} />;
 
   const groups: (Area | null)[] = [...areas];
   const unsorted = (x: { areaId: string | null }) => !areas.some((a) => a.id === x.areaId);
@@ -180,7 +189,8 @@ function Editor({ editing, areas, run, onClose }: { editing: NonNullable<Editing
       <div className="flex items-center gap-3">
         {confirming ? (
           <ConfirmDelete
-            label={`Delete this ${kind}? What is in it is kept.`}
+            label={kind === "area" ? "Its goals and projects move to “No area yet”." : "Its tasks are kept."}
+            action={`Delete ${kind}`}
             onCancel={() => setConfirming(false)}
             onConfirm={async () => { if (await run(() => (kind === "area" ? deleteArea(id!) : deleteProject(id!)))) onClose(); }}
           />

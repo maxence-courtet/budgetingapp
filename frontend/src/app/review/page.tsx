@@ -106,7 +106,7 @@ export default function ReviewPage() {
       {error && <ErrorBanner message={error} onDismiss={() => setError("")} />}
 
       {!summary ? (
-        <LoadingState message="Compiling your week..." />
+        <LoadingState message="Loading your week…" />
       ) : (
         <>
           <p className="font-mono text-xs text-muted uppercase tracking-[0.08em]">
@@ -187,7 +187,7 @@ export default function ReviewPage() {
 
             <Card title="Goals & journal">
               <ul className="space-y-2">
-                {summary.goals.slice(0, 4).map((g: any) => (
+                {summary.goals.map((g: any) => (
                   <li key={g.title} className="text-sm space-y-1">
                     <div className="flex justify-between gap-2">
                       <span className="text-fg-2 truncate">{g.title}</span>
