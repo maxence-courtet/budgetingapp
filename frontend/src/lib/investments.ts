@@ -137,21 +137,11 @@ export const longDay = (iso: string) => showDay(iso, { day: "numeric", month: "s
 export const accountColour = (data: Dashboard, id: string) => `var(--chart-${[1, 3, 4, 7, 5, 6][Math.max(0, data.accounts.findIndex((a) => a.id === id)) % 6]})`;
 export const accountName = (data: Dashboard, id: string) => data.accounts.find((a) => a.id === id)?.name ?? "";
 
-/** Rows added up per year and kind; kinds past `max` become "Other". Largest kind first. */
-export function byYear<T extends { date: string }>(rows: T[], kindOf: (r: T) => string, valueOf: (r: T) => number, max = 6) {
-  const totals = new Map<string, number>();
-  for (const r of rows) totals.set(kindOf(r), (totals.get(kindOf(r)) ?? 0) + valueOf(r));
-  const ranked = [...totals].sort((a, b) => b[1] - a[1]).map(([k]) => k);
-  const shown = ranked.length > max ? ranked.slice(0, max - 1) : ranked;
-  const kinds = ranked.length > max ? [...shown, "Other"] : shown;
-  const first = rows.reduce((y, r) => (r.date.slice(0, 4) < y ? r.date.slice(0, 4) : y), "9999");
-  const last = rows.reduce((y, r) => (r.date.slice(0, 4) > y ? r.date.slice(0, 4) : y), "0000");
-  const years: string[] = [];
-  if (rows.length) for (let y = +first; y <= +last; y++) years.push(String(y));
-  const values = years.map(() => kinds.map(() => 0));
-  for (const r of rows) {
-    const k = shown.indexOf(kindOf(r));
-    values[years.indexOf(r.date.slice(0, 4))][k < 0 ? kinds.length - 1 : k] += valueOf(r);
-  }
-  return { years, kinds, values };
+/** Splits a deposit over the lines furthest below their target; what is left over follows the targets. In the order of `names`. */
+export function splitDeposit(names: string[], now: Record<string, number>, target: (name: string) => number, deposit: number) {
+  const total = sum(Object.values(now), (v) => v);
+  const short = names.map((k) => Math.max(0, ((total + deposit) * target(k)) / 100 - (now[k] ?? 0)));
+  const missing = sum(short, (x) => x);
+  const all = sum(names, target);
+  return short.map((x, i) => (missing > deposit ? (x / missing) * deposit : x + ((deposit - missing) * target(names[i])) / (all || 1)));
 }

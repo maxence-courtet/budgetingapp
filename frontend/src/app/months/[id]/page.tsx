@@ -12,7 +12,7 @@ import {
   deleteMonth,
   updateTransactionStatus,
 } from "@/lib/api";
-import { fmtWhole } from "@/lib/format";
+import { whole } from "@/lib/investments";
 import { localISO } from "@/lib/date";
 import { MONTH_NAMES, STATUS_ORDER } from "@/lib/constants";
 import type { Category, Transaction, Month as MonthData, BudgetTemplate } from "@/lib/types";
@@ -159,13 +159,6 @@ export default function MonthDetailPage({ params }: { params: Promise<{ id: stri
         </button>
       </div>
 
-      {/* Totals first: what came in, what went out, what's left. */}
-      <section aria-label="Totals" className="grid grid-cols-3 gap-2 sm:gap-3 mb-5">
-        <Stat label="In" value={paidIncome} planned={plannedIncome} tone="pos" />
-        <Stat label="Out" value={paidSpending} planned={plannedSpending} tone="neg" />
-        <Stat label="Net" value={net} planned={plannedNet} tone={net >= 0 ? "pos" : "neg"} signed />
-      </section>
-
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <div role="tablist" aria-label="Show" className="flex p-1 rounded-xl bg-surface-2">
           {(
@@ -207,6 +200,14 @@ export default function MonthDetailPage({ params }: { params: Promise<{ id: stri
               ? "No budget transactions. Apply a budget template below to plan this month."
               : "Nothing here yet. Tap Add to record a transaction."}
           </div>
+        )}
+        {/* To compare with the bank: what was paid, and what the month still plans when that differs. */}
+        {transactions.length > 0 && (
+          <dl className="flex flex-wrap gap-x-8 gap-y-2 px-4 py-3.5 border-t border-line text-[15px]">
+            <Sum label="In" value={paidIncome} planned={plannedIncome} />
+            <Sum label="Out" value={paidSpending} planned={plannedSpending} />
+            <Sum label={net < 0 ? "Short" : "Left"} value={net} planned={plannedNet} />
+          </dl>
         )}
       </div>
 
@@ -276,37 +277,14 @@ export default function MonthDetailPage({ params }: { params: Promise<{ id: stri
   );
 }
 
-function Stat({
-  label,
-  value,
-  planned,
-  tone,
-  signed,
-}: {
-  label: string;
-  value: number;
-  planned: number;
-  tone: "pos" | "neg";
-  signed?: boolean;
-}) {
-  const progress = planned > 0 && !signed ? Math.min(value / planned, 1) : null;
+function Sum({ label, value, planned }: { label: string; value: number; planned: number }) {
   return (
-    <div className="bg-surface border border-line rounded-2xl p-3 sm:p-4 min-w-0">
-      <p className="text-xs sm:text-xs text-muted">{label}</p>
-      <p className={`mt-1 text-base sm:text-xl font-semibold truncate ${tone === "pos" ? "text-pos" : "text-neg"}`}>
-        {signed ? (value >= 0 ? "+" : "−") : ""}
-        {fmtWhole(value)}
-      </p>
-      <p className="mt-0.5 text-[11px] sm:text-xs text-muted truncate">
-        {signed ? "planned " : "of "}
-        {signed && planned < 0 ? "−" : ""}
-        {fmtWhole(planned)}
-      </p>
-      {progress !== null && (
-        <span className="mt-2 block h-1 rounded-full bg-surface-2 overflow-hidden" aria-hidden="true">
-          <span className={`block h-full rounded-full ${tone === "pos" ? "bg-pos" : "bg-accent"}`} style={{ width: `${progress * 100}%` }} />
-        </span>
-      )}
+    <div className="flex items-baseline gap-2">
+      <dt className="text-muted">{label}</dt>
+      <dd className="font-semibold text-fg">
+        {whole(value)}
+        {Math.round(planned) !== Math.round(value) && <span className="font-normal text-muted"> of {whole(planned)} planned</span>}
+      </dd>
     </div>
   );
 }

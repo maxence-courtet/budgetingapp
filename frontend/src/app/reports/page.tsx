@@ -5,7 +5,6 @@ import Link from "next/link";
 import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { getAccountSummary, getMonthlySummary, getMonths } from "@/lib/api";
 import { fmt, fmtWhole } from "@/lib/format";
-import { SpendingRing } from "@/components/SpendingRing";
 import { MONTH_NAMES } from "@/lib/constants";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
@@ -176,31 +175,9 @@ function AccountsReport({
   onToggle: (id: string) => void;
 }) {
   const total = accounts.reduce((s, a) => s + (a.balance ?? 0), 0);
-  const totalIn = accounts.reduce((s, a) => s + (a.totalIn ?? 0), 0);
-  const totalOut = accounts.reduce((s, a) => s + (a.totalOut ?? 0), 0);
 
   return (
     <div className="space-y-5">
-      <section
-        className="bg-surface rounded-2xl border border-line p-4 sm:p-5"
-        aria-label="All accounts"
-      >
-        <p className={eyebrow}>Total across {accounts.length} accounts</p>
-        <p
-          className={`mt-1 text-[28px] sm:text-[32px] leading-tight font-semibold ${total >= 0 ? "text-fg" : "text-neg"}`}
-        >
-          {total < 0 && "−"}
-          {fmt(total)}
-        </p>
-        <p className="mt-1 text-xs text-muted">
-          <span>in {fmtWhole(totalIn)}</span>
-          <span className="mx-1.5 text-faint">·</span>
-          <span>out {fmtWhole(totalOut)}</span>
-          <span className="mx-1.5 text-faint">·</span>
-          paid to date
-        </p>
-      </section>
-
       <section aria-labelledby="accounts-heading">
         <h2 id="accounts-heading" className={`px-1 mb-2 ${eyebrow}`}>
           Accounts
@@ -255,6 +232,11 @@ function AccountsReport({
               </li>
             );
           })}
+          <li className="flex items-center gap-3 px-4 py-3.5 text-[15px] font-semibold">
+            <span className="flex-1 text-fg">Total</span>
+            <span className={total >= 0 ? "text-fg" : "text-neg"}>{signed(total)}</span>
+            <span aria-hidden="true" className="w-4" />
+          </li>
         </ul>
       </section>
     </div>
@@ -377,104 +359,20 @@ function MonthlyReport({ data }: { data: any }) {
   );
   const maxSpending = Math.max(0, ...breakdown.map((c) => c.spending));
 
-  const tiles = [
-    {
-      label: "Income",
-      value: `+${fmtWhole(paid.income ?? 0)}`,
-      title: fmt(paid.income ?? 0),
-      color: "text-fg",
-    },
-    {
-      label: "Spending",
-      value: `−${fmtWhole(paid.spending ?? 0)}`,
-      title: fmt(paid.spending ?? 0),
-      color: "text-fg",
-    },
-    {
-      label: "Transfers",
-      value: fmtWhole(paid.transfers ?? 0),
-      title: fmt(paid.transfers ?? 0),
-      color: "text-fg-2",
-    },
-  ];
-
   return (
     <div className="space-y-5">
-      <section
-        className="bg-surface rounded-2xl border border-line p-4 sm:p-5"
-        aria-label="Month summary"
-      >
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <p className={eyebrow}>Net · paid</p>
-            <p
-              className={`mt-1 text-[28px] sm:text-[32px] leading-tight font-semibold ${net >= 0 ? "text-fg" : "text-neg"}`}
-            >
-              {signed(net)}
-            </p>
-          </div>
-          {data.monthId && (
-            <Link
-              href={`/months/${data.monthId}`}
-              className="shrink-0 inline-flex items-center gap-0.5 text-sm font-medium text-accent hover:text-accent-hover"
-            >
-              Open month
-              <ChevronRight size={15} aria-hidden="true" />
-            </Link>
-          )}
-        </div>
-        <dl className="mt-4 grid grid-cols-3 gap-2 sm:gap-3">
-          {tiles.map((t) => (
-            <div
-              key={t.label}
-              className="rounded-xl bg-surface-2 px-3 py-2.5 min-w-0"
-            >
-              <dt className="text-xs text-muted">{t.label}</dt>
-              <dd
-                className={`mt-0.5 text-[15px] sm:text-base font-semibold truncate ${t.color}`}
-                title={t.title}
-              >
-                {t.value}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-
-      <section
-        aria-labelledby="ring-heading"
-        className="bg-surface rounded-2xl border border-line p-4 sm:p-5"
-      >
-        <h2 id="ring-heading" className={`${eyebrow} mb-4`}>
-          Where it went
-        </h2>
-        <SpendingRing
-          items={[
-            ...breakdown.map((c) => ({
-              id: c.id,
-              name: c.name,
-              value: c.spending,
-            })),
-            ...(data.transferBreakdown ?? []).map((t: any) => ({
-              id: `t:${t.id}`,
-              name: t.name,
-              value: t.amount,
-              kind: "transfer" as const,
-              detail: t.toAccount ? `to ${t.toAccount}` : undefined,
-            })),
-          ]}
-          totalLabel="Out"
-          emptyText="No paid spending or transfers this month yet."
-        />
-      </section>
-
       {breakdown.length > 0 && (
         <section aria-labelledby="breakdown-heading">
           <div className="flex items-baseline justify-between px-1 mb-2">
             <h2 id="breakdown-heading" className={eyebrow}>
               By category
             </h2>
-            <span className="text-xs text-muted">Paid, excl. transfers</span>
+            {data.monthId && (
+              <Link href={`/months/${data.monthId}`} className="inline-flex items-center gap-0.5 text-sm font-medium text-muted hover:text-fg">
+                Open month
+                <ChevronRight size={15} aria-hidden="true" />
+              </Link>
+            )}
           </div>
           <ul
             role="list"
@@ -518,9 +416,17 @@ function MonthlyReport({ data }: { data: any }) {
                 )}
               </li>
             ))}
+            <li className="flex items-baseline justify-between gap-3 px-4 py-3.5 text-[15px] font-semibold">
+              <span className="text-fg">
+                {net >= 0 ? "Left" : "Short"}
+                {paid.transfers > 0 && <span className="font-normal text-muted"> before the {fmtWhole(paid.transfers)} moved between accounts</span>}
+              </span>
+              <span className={net >= 0 ? "text-fg" : "text-neg"}>{signed(net)}</span>
+            </li>
           </ul>
         </section>
       )}
+      {breakdown.length === 0 && <p className="text-[15px] text-muted">Nothing paid this month yet.</p>}
     </div>
   );
 }

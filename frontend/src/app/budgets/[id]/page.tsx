@@ -17,7 +17,6 @@ import { LoadingState } from "@/components/ui/LoadingState";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { ConfirmDelete } from "@/components/ui/ConfirmDelete";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { SpendingRing } from "@/components/SpendingRing";
 
 const MONTHS = [
   "January","February","March","April","May","June",
@@ -393,35 +392,6 @@ export default function BudgetDetailPage({
   const transfers = sum("TRANSFER");
   const net = income - spending;
 
-  const plannedByCategory = Array.from(
-    budget.definitions
-      .filter((d) => d.type === "SPENDING")
-      .reduce((m, d) => {
-        const entry = m.get(d.categoryId) ?? { id: d.categoryId, name: d.category?.name ?? catName(d.categoryId), value: 0 };
-        entry.value += d.amount;
-        return m.set(d.categoryId, entry);
-      }, new Map<string, { id: string; name: string; value: number }>())
-      .values()
-  );
-  // Planned moves to another account (saving, investing); category moves inside one account move no money.
-  const plannedTransfers = Array.from(
-    budget.definitions
-      .filter((d) => d.type === "TRANSFER" && d.fromAccountId && d.toAccountId && d.fromAccountId !== d.toAccountId)
-      .reduce((m, d) => {
-        const key = `t:${d.categoryId}:${d.toAccountId}`;
-        const entry = m.get(key) ?? {
-          id: key,
-          name: d.category?.name ?? catName(d.categoryId),
-          value: 0,
-          kind: "transfer" as const,
-          detail: d.toAccount ? `to ${d.toAccount.name}` : undefined,
-        };
-        entry.value += d.amount;
-        return m.set(key, entry);
-      }, new Map<string, { id: string; name: string; value: number; kind: "transfer"; detail?: string }>())
-      .values()
-  );
-
   // Account impact: what each account gains or loses per month under this plan.
   const accountMap = new Map<
     string,
@@ -534,51 +504,6 @@ export default function BudgetDetailPage({
           </div>
         </form>
       )}
-
-      {/* Monthly totals */}
-      <section aria-label="Monthly totals" className="bg-surface rounded-2xl border border-line p-4 sm:p-5">
-        <div className="grid grid-cols-3 gap-3 sm:gap-6">
-          <div className="min-w-0">
-            <p className="text-xs text-muted">Income</p>
-            <p className="mt-1 text-[17px] sm:text-2xl font-semibold text-pos tabular-nums truncate">
-              {fmtWhole(income)}
-            </p>
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs text-muted">Spending</p>
-            <p className="mt-1 text-[17px] sm:text-2xl font-semibold text-fg tabular-nums truncate">
-              {fmtWhole(spending)}
-            </p>
-          </div>
-          <div className="min-w-0">
-            <p className="text-xs text-muted">Net</p>
-            <p
-              className={`mt-1 text-[17px] sm:text-2xl font-semibold tabular-nums truncate ${
-                net >= 0 ? "text-pos" : "text-neg"
-              }`}
-            >
-              {net >= 0 ? "+" : "-"}
-              {fmtWhole(net)}
-            </p>
-          </div>
-        </div>
-        <p className="mt-3 pt-3 border-t border-line text-xs text-muted">
-          Planned per month
-          {transfers > 0 && <> · {fmt(transfers)} moved between accounts</>}
-        </p>
-      </section>
-
-      {/* Where the planned spending goes */}
-      <section aria-labelledby="plan-ring-heading" className="bg-surface rounded-2xl border border-line p-4 sm:p-5">
-        <h2 id="plan-ring-heading" className="text-xs text-muted mb-4">
-          Where the plan sends your money
-        </h2>
-        <SpendingRing
-          items={[...plannedByCategory, ...plannedTransfers]}
-          totalLabel="Planned out"
-          emptyText="Add spending or transfer lines to see where this plan sends your money."
-        />
-      </section>
 
       {/* Template lines */}
       <section aria-labelledby="lines-heading" className="space-y-3">
@@ -704,6 +629,15 @@ export default function BudgetDetailPage({
           );
         })}
       </section>
+
+      {budget.definitions.length > 0 && (
+        <p className="px-1 text-[15px] text-muted">
+          {income > 0
+            ? <><strong className={`font-semibold ${net >= 0 ? "text-fg" : "text-loss"}`}>{fmtWhole(net)} {net >= 0 ? "left" : "missing"} each month</strong> on this plan</>
+            : <><strong className="font-semibold text-fg">{fmtWhole(spending)} going out each month</strong>. Add your income to see what is left</>}
+          {transfers > 0 && <>, before moving {fmtWhole(transfers)} between accounts</>}.
+        </p>
+      )}
 
       {/* Account impact */}
       {accountRows.length > 0 && (

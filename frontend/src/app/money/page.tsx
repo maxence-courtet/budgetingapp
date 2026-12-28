@@ -1,88 +1,104 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { getAccounts, getTransactions } from "@/lib/api";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { getAccounts, getMonth, updateTransactionStatus } from "@/lib/api";
 import { MONTH_NAMES } from "@/lib/constants";
 import { localISO } from "@/lib/date";
 import { whole } from "@/lib/investments";
-import { isOver, loadMonthMoney, MonthMoney } from "@/lib/money";
+import { CategoryMoney, isOver, loadReview, MonthMoney, USUAL_MONTHS } from "@/lib/money";
 import type { Account, Month, Transaction } from "@/lib/types";
 import { AccountsCard } from "@/components/AccountsCard";
-import { shortMoney } from "@/components/investments/charts";
-import { NetWorthChart } from "@/components/NetWorthChart";
 import { openQuickAdd, TRANSACTIONS_CHANGED } from "@/components/QuickAddTransaction";
 import { TransactionList } from "@/components/TransactionList";
 import { Card, CardNote, ROW_BUTTON } from "@/components/ui/Card";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
-import { Figures } from "@/components/ui/Figures";
 import { LoadFailed } from "@/components/ui/LoadFailed";
 import { LoadingState } from "@/components/ui/LoadingState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 
 const LINK = "underline underline-offset-4 hover:text-fg";
-const SHOWN = 12;
+const ARROW = "w-9 h-10 flex items-center justify-center rounded-lg text-muted hover:text-fg hover:bg-surface-2 disabled:opacity-30 disabled:hover:bg-transparent";
+const nameOf = (m: Month) => `${MONTH_NAMES[m.month - 1]} ${m.year}`;
 
-/** One month's money: what went out, what is left of its budget, and where it went. This month, or one picked in the graph. */
+async function read(id: string | null) {
+  const [money, accounts] = await Promise.all([loadReview(id), getAccounts() as Promise<Account[]>]);
+  const month: Month | null = money.current && (await getMonth(money.current.month.id));
+  const today = localISO();
+  const open = (month?.transactions ?? []).filter((t) => (t.status === "PLANNED" || t.status === "PENDING") && t.date.slice(0, 10) <= today);
+  return { ...money, accounts, open };
+}
+
+/** The monthly look back: is everything in, and which category needs less next month? */
 export default function MoneyPage() {
   const [picked, setPicked] = useState<string | null>(null);
-  const [data, setData] = useState<{ months: Month[]; current: MonthMoney | null } | null>(null);
-  const [accounts, setAccounts] = useState<Account[]>([]);
-  const [latest, setLatest] = useState<Transaction[]>([]);
+  const [data, setData] = useState<Awaited<ReturnType<typeof read>> | null>(null);
   const [error, setError] = useState("");
 
-  const load = useCallback(() => {
-    Promise.all([loadMonthMoney(picked), getAccounts(), getTransactions({ limit: "6", sort: "date:desc", until: localISO() })])
-      .then(([money, list, recent]) => {
-        setError("");
-        setData(money);
-        setAccounts(list);
-        setLatest(Array.isArray(recent) ? recent : recent.data ?? []);
-      })
-      .catch((e) => setError(e.message));
-  }, [picked]);
+  const wanted = useRef<string | null>(null);
+  const load = useCallback(
+    () =>
+      read(picked)
+        // A slower answer for a month left behind must not replace the one on screen.
+        .then((next) => {
+          if (wanted.current !== picked) return;
+          setError("");
+          setData(next);
+        })
+        .catch((e) => setError(e.message)),
+    [picked],
+  );
   useEffect(() => {
+    wanted.current = picked;
     load();
     window.addEventListener(TRANSACTIONS_CHANGED, load);
     return () => window.removeEventListener(TRANSACTIONS_CHANGED, load);
-  }, [load]);
+  }, [load, picked]);
 
   if (!data) return error ? <LoadFailed what="Your money" onRetry={load} /> : <LoadingState message="Loading your money…" />;
 
-  const now = new Date();
-  const { months, current } = data;
-  const name = current ? `${MONTH_NAMES[current.month.month - 1]} ${current.month.year}` : `${MONTH_NAMES[now.getMonth()]} ${now.getFullYear()}`;
-  // "Usually": the average of the finished months before the one shown.
-  const at = current ? months.indexOf(months.find((m) => m.id === current.month.id)!) : months.length;
-  const before = months.slice(Math.max(0, at - SHOWN), at).filter((m) => (m.spending ?? 0) > 0);
-  const usual = before.length > 1 ? before.reduce((s, m) => s + (m.spending ?? 0), 0) / before.length : null;
-  const left = current?.budget != null ? current.budget - current.spent : null;
-  const kept = current && current.income > 0 ? Math.round(((current.income - current.spent) / current.income) * 100) : null;
+  const { months, current, open, accounts } = data;
+  const at = current ? months.findIndex((m) => m.id === current.month.id) : -1;
+
+  async function paid(t: Transaction) {
+    try {
+      await updateTransactionStatus(t.id, "PAID");
+      await load();
+    } catch (e) {
+      setError(`It wasn’t marked as paid. ${(e as Error).message}`);
+    }
+  }
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Money" note={name} />
+      <PageHeader
+        title="Money"
+        action={
+          <>
+            {current && (
+              <div role="group" aria-label="Month" className="flex items-center">
+                <button type="button" aria-label="Month before" disabled={at <= 0} onClick={() => setPicked(months[at - 1].id)} className={ARROW}><ChevronLeft size={18} aria-hidden="true" /></button>
+                <select aria-label="Month" value={current.month.id} onChange={(e) => setPicked(e.target.value)} className="h-10 px-2 rounded-lg bg-surface text-[15px] font-semibold text-fg text-center cursor-pointer">
+                  {[...months].reverse().map((m) => <option key={m.id} value={m.id}>{nameOf(m)}</option>)}
+                </select>
+                <button type="button" aria-label="Month after" disabled={at >= months.length - 1} onClick={() => setPicked(months[at + 1].id)} className={ARROW}><ChevronRight size={18} aria-hidden="true" /></button>
+              </div>
+            )}
+            <button type="button" onClick={() => openQuickAdd()} className={`${ROW_BUTTON} max-sm:hidden`}>Add transaction</button>
+          </>
+        }
+      />
       {error && <ErrorBanner message={error} onDismiss={() => setError("")} />}
-      {current ? (
-        <Figures
-          items={[
-            { name: "Spent", value: whole(current.spent), note: usual === null ? "Paid so far" : `Usually ${whole(usual)}` },
-            left === null
-              ? { name: "Budget left", value: "–", note: "No budget" }
-              : { name: "Budget left", value: whole(Math.max(0, left)), note: left < 0 ? `${whole(-left)} over` : `of ${whole(current.budget!)}`, tone: left < 0 ? "text-loss" : undefined },
-            { name: "Income", value: whole(current.income), note: kept === null ? "" : kept >= 0 ? `${kept}% not spent` : "Less than you spent" },
-            { name: "Put aside", value: whole(current.putAside), note: "to other accounts" },
-          ]}
-        />
-      ) : (
-        <Figures items={[{ name: "Spent", value: whole(0), note: "Nothing recorded this month yet" }]} />
+
+      {open.length > 0 && (
+        <Card title="Still to confirm" side="Planned, but not marked as paid">
+          <TransactionList transactions={open} onSelect={(t) => openQuickAdd(t)} onStatusCycle={paid} />
+        </Card>
       )}
 
-      {months.length > 1 && <Spending months={months} shown={current?.month.id ?? null} onPick={setPicked} />}
-
-      <Card title="Where it went" side={current && <Link href={`/months/${current.month.id}`} className={LINK}>All of {MONTH_NAMES[current.month.month - 1]}</Link>}>
+      <Card title="Spending by category" side={current && <Link href={`/months/${current.month.id}`} className={LINK}>All transactions</Link>}>
         {current?.categories.length ? <Categories money={current} /> : (
           <CardNote>
             Nothing spent yet. <button type="button" onClick={() => openQuickAdd()} className={LINK}>Add a transaction</button>
@@ -90,78 +106,78 @@ export default function MoneyPage() {
         )}
       </Card>
 
-      <div className="grid gap-4 items-start lg:grid-cols-2">
-        <AccountsCard accounts={accounts} />
-        <Card title="Latest transactions" side={<Link href="/months" className={LINK}>All months</Link>}>
-          {latest.length ? <TransactionList transactions={latest} onSelect={(tx) => openQuickAdd(tx)} /> : <CardNote>No transactions yet.</CardNote>}
-        </Card>
-      </div>
-      <NetWorthChart />
+      <AccountsCard accounts={accounts} />
     </div>
   );
 }
 
-/** A bar for each of the last twelve months; picking one shows that month on the whole page. */
-function Spending({ months, shown, onPick }: { months: Month[]; shown: string | null; onPick: (id: string) => void }) {
-  const list = months.slice(-SHOWN);
-  const most = Math.max(1, ...list.map((m) => m.spending ?? 0));
-  return (
-    <Card title="Spending each month">
-      <div className="grid gap-1 sm:gap-2 px-5 pt-5 pb-3" style={{ gridTemplateColumns: `repeat(${Math.max(6, list.length)}, minmax(0, 1fr))` }}>
-        {list.map((m) => {
-          const on = m.id === shown;
-          const spent = m.spending ?? 0;
-          return (
-            <button key={m.id} type="button" onClick={() => onPick(m.id)} aria-pressed={on} aria-label={`${MONTH_NAMES[m.month - 1]} ${m.year}: ${whole(spent)}`} title={`${MONTH_NAMES[m.month - 1]} ${m.year}: ${whole(spent)}`} className={`group min-w-0 text-center text-[13px] ${on ? "font-semibold text-fg" : "text-muted hover:text-fg"}`}>
-              <span className="flex flex-col justify-end gap-1 h-40 border-b border-line-strong">
-                <span className="hidden sm:block">{shortMoney(spent)}</span>
-                <span className={`planner-grow rounded-t-[4px] ${on ? "bg-[var(--chart-1)]" : "bg-[color-mix(in_oklab,var(--chart-1)_26%,var(--surface))] group-hover:bg-[color-mix(in_oklab,var(--chart-1)_40%,var(--surface))]"}`} style={{ height: `${(spent / most) * 84}%` }} />
-              </span>
-              <span className="block pt-1.5">{MONTH_NAMES[m.month - 1].slice(0, 3)}</span>
-            </button>
-          );
-        })}
-      </div>
-    </Card>
-  );
-}
+const CELL = "hidden sm:block text-right";
 
+/** Over budget first, then the largest. Without a budget, "usual" is what there is to compare with. */
 function Categories({ money }: { money: MonthMoney }) {
-  const router = useRouter();
   const budgeted = money.budget !== null;
-  const most = Math.max(1, ...money.categories.map((c) => c.spent));
-  const columns = budgeted ? "grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_6.5rem_6.5rem]" : "grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_6.5rem]";
+  const usual = money.categories.some((c) => c.usual !== undefined);
+  const rows = [...money.categories].sort((a, b) => Number(isOver(b)) - Number(isOver(a)));
+  const most = Math.max(1, ...rows.map((c) => c.spent));
+  const usualTotal = rows.reduce((s, c) => s + (c.usual ?? 0), 0);
+  const grid = { gridTemplateColumns: `minmax(0,1.1fr) minmax(0,1fr) ${"6.5rem ".repeat(1 + (budgeted ? 2 : 0) + (usual ? 1 : 0))}` };
+  const row = "flex flex-wrap sm:grid items-center gap-x-4 gap-y-1.5 px-5 py-2";
+  const left = money.income - money.spent - money.putAside;
+  const gap = (n: number) => (n < 0 ? `${whole(-n)} over` : whole(n));
   return (
     <>
-      <div aria-hidden="true" className={`hidden sm:grid ${columns} gap-4 px-5 py-2.5 border-b border-line text-[13px] text-muted`}>
+      <div aria-hidden="true" style={grid} className="hidden sm:grid gap-x-4 px-5 py-2.5 border-b border-line text-[13px] text-muted">
         <span>Category</span><span />
         <span className="text-right">Spent</span>
-        {budgeted && <span className="text-right">Budget</span>}
+        {budgeted && <><span className="text-right">Budget</span><span className="text-right">Left</span></>}
+        {usual && <span className="text-right" title={`Average of up to ${USUAL_MONTHS} months before`}>Usual</span>}
       </div>
       <ul role="list" className="divide-y divide-line">
-        {money.categories.map((c) => {
+        {rows.map((c) => {
           const over = isOver(c);
           return (
-            <li key={c.id} className={`grid ${columns} items-center gap-x-4 gap-y-1.5 min-h-12 px-5 py-2 text-[15px]`}>
-              <span className="min-w-0 truncate font-[550] text-fg">{c.name}</span>
-              <span className="order-last sm:order-none col-span-2 sm:col-span-1">
+            <li key={c.id} style={grid} className={`${row} min-h-12 text-[15px]`}>
+              <span className="flex-1 min-w-0 truncate font-[550] text-fg">{c.name}</span>
+              <span className="order-last sm:order-none basis-full">
                 <ProgressBar value={c.budget !== null ? (c.budget ? c.spent / c.budget : 1) : budgeted ? 0 : c.spent / most} late={over} />
               </span>
               <span className={`text-right ${over ? "font-semibold text-loss" : "font-[550] text-fg"}`}>
                 {whole(c.spent)}
-                {c.budget !== null && <span className="sm:hidden font-normal text-muted"> of {whole(c.budget)}</span>}
+                <Beside row={c} />
               </span>
-              {budgeted && <span className="hidden sm:block text-right text-muted">{c.budget === null ? "None" : whole(c.budget)}</span>}
+              {budgeted && <span className={`${CELL} text-muted`}>{c.budget === null ? "None" : whole(c.budget)}</span>}
+              {budgeted && <span className={`${CELL} ${over ? "font-semibold text-loss" : "text-fg"}`}>{c.budget === null ? "–" : gap(c.budget - c.spent)}</span>}
+              {usual && <span className={`${CELL} text-muted`}>{whole(c.usual ?? 0)}</span>}
             </li>
           );
         })}
+        <li style={grid} className={`${row} min-h-12 text-[15px] font-semibold text-fg`}>
+          <span className="flex-1">Total</span><span className="hidden sm:block" />
+          <span className="text-right">{whole(money.spent)}{budgeted && <span className="sm:hidden font-normal text-muted"> of {whole(money.budget!)}</span>}</span>
+          {budgeted && <span className={CELL}>{whole(money.budget!)}</span>}
+          {budgeted && <span className={`${CELL} ${money.budget! < money.spent ? "text-loss" : ""}`}>{gap(money.budget! - money.spent)}</span>}
+          {usual && <span className={CELL}>{whole(usualTotal)}</span>}
+        </li>
       </ul>
+      {money.income > 0 && (
+        <p className="px-5 py-3.5 border-t border-line text-[15px] text-muted">
+          {left >= 0
+            ? <><strong className="font-semibold text-fg">{whole(left)} not used yet</strong>, of {whole(money.income)} income{money.putAside > 0 && `, after moving ${whole(money.putAside)} to other accounts`}. You could save or invest it.</>
+            : <><strong className="font-semibold text-loss">{whole(-left)} more went out than came in</strong>, with {whole(money.income)} income{money.putAside > 0 && ` and ${whole(money.putAside)} moved to other accounts`}.</>}
+        </p>
+      )}
       {!budgeted && (
         <div className="flex items-center justify-between gap-4 pl-5 pr-3 py-2 border-t border-line text-sm text-muted">
-          A budget shows what is left in each category.
-          <button type="button" onClick={() => router.push("/budgets")} className={ROW_BUTTON}>Set one up</button>
+          With a budget, you see what is left in each category.
+          <Link href="/budgets" className={`${ROW_BUTTON} inline-flex items-center`}>Set one up</Link>
         </div>
       )}
     </>
   );
+}
+
+/** On phones the columns fold into the amount. */
+function Beside({ row: c }: { row: CategoryMoney }) {
+  const text = c.budget !== null ? ` of ${whole(c.budget)}` : c.usual !== undefined ? `, usually ${whole(c.usual)}` : "";
+  return text && <span className="sm:hidden font-normal text-muted">{text}</span>;
 }

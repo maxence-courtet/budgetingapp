@@ -2,14 +2,13 @@
 
 import { useState } from "react";
 import { Section } from "@/components/planner/Section";
-import { accountColour, accountName, cell, Dashboard, inAccount, longDay, PartProps, percent, percentChange, sum, tone, whole, wholeChange } from "@/lib/investments";
-import { BarList, Reading, Table, TimeChart } from "./charts";
+import { accountName, cell, Dashboard, inAccount, longDay, PartProps, percent, percentChange, sum, tone, whole, wholeChange } from "@/lib/investments";
+import { BarList, Table } from "./charts";
 
 export function Analysis({ data, account }: PartProps) {
   return (
     <div className="space-y-4">
       <Returns data={data} />
-      <Falls data={data} account={account} />
       <div className="grid gap-4 items-start lg:grid-cols-2">
         <Section title="Companies you own" side="All accounts">
           {data.exposure.companies.length ? (
@@ -56,30 +55,6 @@ function Returns({ data }: { data: Dashboard }) {
         {row("Typical yearly swing", "Volatility over the last two years", (id) => data.views[id].risk?.volatility ?? null, false)}
         {row("Worst week", "Over the last two years", (id) => data.views[id].risk?.worstWeek ?? null)}
       </Table>
-    </Section>
-  );
-}
-
-function Falls({ data, account }: PartProps) {
-  const h = data.views[account].history;
-  if (h.dates.length < 2) return null;
-  return (
-    <Section title="Fall from the peak">
-      <div className="pt-4">
-        <TimeChart
-          dates={h.dates}
-          lines={[{ name: "Fall", colour: accountColour(data, account), values: h.fall }]}
-          zeroTop
-          axis={(n) => percent(n, 0)}
-          label={`Fall from the previous peak, ${percent(Math.min(...h.fall))} at the deepest`}
-          readout={(i) => (
-            <div className="flex gap-7">
-              <Reading name="On">{longDay(h.dates[i])}</Reading>
-              <Reading name="Below the peak">{percent(h.fall[i])}</Reading>
-            </div>
-          )}
-        />
-      </div>
     </Section>
   );
 }
