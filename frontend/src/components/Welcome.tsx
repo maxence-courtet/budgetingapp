@@ -77,7 +77,7 @@ export function Welcome() {
         e.preventDefault();
         if (!saving) finish(null);
       }}
-      className="m-0 sm:m-auto w-full h-[100dvh] max-w-none max-h-none sm:h-auto sm:max-h-[90dvh] sm:w-[min(36rem,calc(100vw-2rem))] sm:rounded-3xl border-0 sm:border sm:border-line-strong bg-surface text-fg p-0 shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm"
+      className="m-0 sm:m-auto w-full h-[100dvh] max-w-none max-h-none sm:h-auto sm:max-h-[90dvh] sm:w-[min(36rem,calc(100vw-2rem))] sm:rounded-2xl border-0 sm:border sm:border-line bg-surface text-fg p-0 shadow-soft backdrop:bg-black/60"
     >
       {welcomeOpen && (
         <div className="h-full flex flex-col">
@@ -108,7 +108,6 @@ export function Welcome() {
             {current === "welcome" && (
               <div className="h-full flex flex-col justify-center text-center items-center py-6">
                 <div className="relative mb-8">
-                  <div className="absolute inset-0 -m-6 rounded-full bg-accent-soft blur-xl" aria-hidden="true" />
                   <HiveMark size={88} className="relative" />
                 </div>
                 <h2 id="welcome-title" className="text-[28px] sm:text-[32px] leading-tight font-semibold tracking-tight">
@@ -247,7 +246,7 @@ export function Switch({ on }: { on: boolean }) {
       className={`relative shrink-0 w-10 h-6 rounded-full transition-colors ${on ? "bg-accent" : "bg-line-strong"}`}
     >
       <span
-        className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform ${on ? "translate-x-4" : ""}`}
+        className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-soft transition-transform ${on ? "translate-x-4" : ""}`}
       />
     </span>
   );

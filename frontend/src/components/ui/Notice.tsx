@@ -31,7 +31,7 @@ export function Notice() {
           onMouseLeave={() => setHeld(false)}
           onFocus={() => setHeld(true)}
           onBlur={() => setHeld(false)}
-          className="fixed bottom-24 lg:bottom-5 left-1/2 -translate-x-1/2 lg:left-[calc(50%+6.5rem)] z-50 max-w-[calc(100vw-2rem)] flex items-center gap-4 px-4 py-3 rounded-xl bg-fg text-canvas text-sm font-medium shadow-xl"
+          className="fixed bottom-24 lg:bottom-5 left-1/2 -translate-x-1/2 lg:left-[calc(50%+6.5rem)] z-50 max-w-[calc(100vw-2rem)] flex items-center gap-4 px-4 py-3 rounded-xl border border-line bg-fg text-canvas text-sm font-medium shadow-soft"
         >
           <span className="truncate">{notice.text}</span>
           {notice.action && (

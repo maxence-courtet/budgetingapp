@@ -242,7 +242,7 @@ export function YearBars({ years, kinds, values, label }: { years: string[]; kin
                 <div className="w-6 flex flex-col-reverse gap-[2px] rounded-t-[4px] overflow-hidden group-hover:opacity-80" style={{ height: `${(values[i].reduce((a, b) => a + Math.max(0, b), 0) / top) * 86}%` }}>
                   {values[i].map((v, k) => v > 0 && <span key={kinds[k]} className="block min-h-px" style={{ background: colour(k), flexGrow: v, flexBasis: 0 }} />)}
                 </div>
-                <div className="pointer-events-none hidden group-hover:block absolute top-0 left-1/2 -translate-x-1/2 z-10 w-max max-w-60 rounded-lg border border-line-strong bg-surface px-3 py-2 text-xs shadow-lg">
+                <div className="pointer-events-none hidden group-hover:block absolute top-0 left-1/2 -translate-x-1/2 z-10 w-max max-w-60 rounded-lg border border-line bg-surface px-3 py-2 text-xs shadow-soft">
                   <p className="font-medium text-fg">{y}: {whole(totals[i])}</p>
                   {values[i].map((v, k) => v !== 0 && <p key={kinds[k]} className="flex justify-between gap-4 text-muted"><span>{kinds[k]}</span><span className="text-fg-2">{whole(v)}</span></p>)}
                 </div>

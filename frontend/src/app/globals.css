@@ -143,6 +143,9 @@
   --radius-lg: 7px;
   --radius-xl: 7px;
   --radius-2xl: 8px;
+
+  /* The only shadow: under what floats over the page. */
+  --shadow-soft: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
 /* Light mode: darker steps where Tailwind's default fails 4.5:1 (white text on green-600, yellow/orange/amber text on white). */

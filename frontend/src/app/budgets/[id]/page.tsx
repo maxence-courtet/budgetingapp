@@ -129,7 +129,7 @@ function DefinitionForm({
             <label
               key={t.value}
               className={`flex-1 sm:flex-none text-center px-4 py-1.5 text-sm font-medium rounded-lg cursor-pointer transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent ${
-                form.type === t.value ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg"
+                form.type === t.value ? "bg-surface text-fg shadow-soft" : "text-muted hover:text-fg"
               }`}
             >
               <input

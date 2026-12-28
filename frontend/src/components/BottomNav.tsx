@@ -23,7 +23,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Sections"
-      className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-side/95 backdrop-blur border-t border-line pb-[env(safe-area-inset-bottom)]"
+      className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-side border-t border-line pb-[env(safe-area-inset-bottom)]"
     >
       <ul role="list" className="grid grid-cols-5 h-16 max-w-md mx-auto">
         <Tab href="/" label="Home" icon={Home} active={matchesPath(homeItem, pathname)} />
@@ -34,7 +34,7 @@ export function BottomNav() {
             onClick={() => openQuickAdd()}
             aria-label="New transaction"
             data-tour="add"
-            className="w-12 h-12 -mt-5 rounded-2xl bg-accent text-accent-ink shadow-lg shadow-black/15 ring-4 ring-canvas flex items-center justify-center active:scale-95 transition-transform"
+            className="w-12 h-12 -mt-5 rounded-2xl bg-accent text-accent-ink shadow-soft ring-4 ring-canvas flex items-center justify-center active:scale-95 transition-transform"
           >
             <Plus size={22} strokeWidth={2.4} aria-hidden="true" />
           </button>
@@ -72,7 +72,7 @@ function Tab({ href, label, icon: Icon, active, tour }: { href: string; label: s
           active ? "text-fg" : "text-muted"
         }`}
       >
-        <span className={`flex items-center justify-center w-12 h-7 rounded-full transition-colors ${active ? "bg-surface-2" : ""}`}>
+        <span className={`flex items-center justify-center w-12 h-7 rounded-lg transition-colors ${active ? "bg-surface-2" : ""}`}>
           <Icon size={20} aria-hidden="true" strokeWidth={active ? 2 : 1.7} />
         </span>
         {label}

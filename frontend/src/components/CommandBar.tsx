@@ -220,7 +220,7 @@ export function CommandBar() {
           id="command-results"
           role="listbox"
           aria-label="Commands"
-          className="mt-2 p-1.5 rounded-xl border border-line-strong bg-surface overflow-y-auto lg:w-[36rem] lg:shadow-xl lg:shadow-black/10"
+          className="mt-2 p-1.5 rounded-xl border border-line bg-surface overflow-y-auto lg:w-[36rem] lg:shadow-soft"
         >
           {results.map((c, i) => (
             <li

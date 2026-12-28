@@ -100,7 +100,7 @@ export default function ReportsPage() {
             onClick={() => setTab(t.id)}
             className={`flex-1 sm:flex-none px-5 py-2 text-sm font-medium rounded-lg transition-colors ${
               tab === t.id
-                ? "bg-surface text-fg shadow-sm"
+                ? "bg-surface text-fg shadow-soft"
                 : "text-muted hover:text-fg"
             }`}
           >

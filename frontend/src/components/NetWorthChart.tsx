@@ -101,7 +101,7 @@ export function NetWorthChart() {
               }}
               aria-pressed={range === r.months}
               className={`h-7 px-2.5 rounded-md text-xs transition-colors ${
-                range === r.months ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg"
+                range === r.months ? "bg-surface text-fg shadow-soft" : "text-muted hover:text-fg"
               }`}
             >
               {r.label}
@@ -295,7 +295,7 @@ function Plot({
       {h && (
         <div
           role="status"
-          className="pointer-events-none absolute top-0 w-[168px] rounded-xl border border-line-strong bg-surface px-3 py-2 shadow-lg shadow-black/10 text-xs"
+          className="pointer-events-none absolute top-0 w-[168px] rounded-xl border border-line bg-surface px-3 py-2 shadow-soft text-xs"
           style={{ left: tipLeft }}
         >
           <p className="font-medium text-fg mb-1">{monthLabel(h.month, true)}</p>

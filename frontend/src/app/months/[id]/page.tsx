@@ -181,7 +181,7 @@ export default function MonthDetailPage({ params }: { params: Promise<{ id: stri
               aria-selected={filter === f}
               onClick={() => setFilter(f)}
               className={`px-3 h-8 rounded-lg text-[13px] font-medium transition-colors ${
-                filter === f ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg"
+                filter === f ? "bg-surface text-fg shadow-soft" : "text-muted hover:text-fg"
               }`}
             >
               {label}

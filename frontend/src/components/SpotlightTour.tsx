@@ -242,7 +242,7 @@ export function SpotlightTour() {
             <Pointer
               size={38}
               strokeWidth={1.6}
-              className={`text-[#1c1810] fill-white drop-shadow-[0_4px_8px_rgba(0,0,0,0.35)] ${
+              className={`text-[#1c1810] fill-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.08)] ${
                 settled ? "animate-[tour-tap_1.2s_ease-in-out_infinite]" : ""
               }`}
             />
@@ -252,7 +252,7 @@ export function SpotlightTour() {
 
       <div
         key={index}
-        className={`absolute bg-surface text-fg border border-line-strong rounded-2xl shadow-2xl p-4 transition-opacity duration-200 ${
+        className={`absolute bg-surface text-fg border border-line rounded-2xl shadow-soft p-4 transition-opacity duration-200 ${
           settled ? "opacity-100" : "opacity-0 pointer-events-none"
         }`}
         style={cardStyle}

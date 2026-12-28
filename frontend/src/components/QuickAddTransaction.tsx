@@ -131,7 +131,7 @@ export function QuickAddTransaction() {
         ref={dialogRef}
         aria-labelledby="quick-add-title"
         onClick={(e) => e.target === dialogRef.current && close()}
-        className="mt-auto mb-0 w-full max-w-none max-h-[92dvh] overflow-y-auto rounded-t-2xl sm:m-auto sm:w-[min(34rem,calc(100vw-2rem))] sm:rounded-2xl border border-line-strong bg-surface text-fg p-0 shadow-2xl backdrop:bg-black/50"
+        className="mt-auto mb-0 w-full max-w-none max-h-[92dvh] overflow-y-auto rounded-t-2xl sm:m-auto sm:w-[min(34rem,calc(100vw-2rem))] sm:rounded-2xl border border-line bg-surface text-fg p-0 shadow-soft backdrop:bg-black/50"
       >
         <div className="p-5 sm:p-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] space-y-4">
           <div className="flex items-center justify-between">
@@ -186,7 +186,7 @@ export function QuickAddTransaction() {
       </dialog>
 
       {toast && (
-        <div role="status" className="fixed bottom-24 lg:bottom-5 left-1/2 -translate-x-1/2 lg:left-[calc(50%+8rem)] z-50 px-4 py-3 rounded-xl bg-fg text-canvas text-sm font-medium shadow-xl">
+        <div role="status" className="fixed bottom-24 lg:bottom-5 left-1/2 -translate-x-1/2 lg:left-[calc(50%+8rem)] z-50 px-4 py-3 rounded-xl border border-line bg-fg text-canvas text-sm font-medium shadow-soft">
           {toast}
         </div>
       )}

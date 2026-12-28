@@ -204,7 +204,7 @@ function SearchPage() {
           <SlidersHorizontal size={15} aria-hidden="true" />
           Filters
           {activeFilters > 0 && (
-            <span className="min-w-5 h-5 px-1.5 rounded-full bg-accent text-accent-ink text-[11px] font-semibold flex items-center justify-center">
+            <span className="min-w-5 h-5 px-1.5 rounded-md bg-accent text-accent-ink text-[11px] font-semibold flex items-center justify-center">
               {activeFilters}
             </span>
           )}

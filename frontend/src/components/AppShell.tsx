@@ -24,7 +24,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <PreferencesProvider>
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:top-4 focus:left-4 focus:px-4 focus:py-2 focus:bg-surface focus:text-fg focus:rounded-lg focus:shadow-lg focus:text-sm focus:font-medium"
+        className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:top-4 focus:left-4 focus:px-4 focus:py-2 focus:bg-surface focus:text-fg focus:rounded-lg focus:border focus:border-line focus:shadow-soft focus:text-sm focus:font-medium"
       >
         Skip to main content
       </a>
