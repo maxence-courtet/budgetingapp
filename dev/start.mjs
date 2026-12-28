@@ -23,6 +23,8 @@ for (const pkg of ["backend", "frontend"]) {
 
 const PG_PORT = 5433;
 const DATABASE_URL = `postgresql://dev:dev@localhost:${PG_PORT}/budget_app`;
+// The demo password is public, so only this computer can reach the servers.
+const HOST = "127.0.0.1";
 const dataDir = path.join(here, ".data");
 const children = [];
 
@@ -84,13 +86,14 @@ try {
   run("backend", "npx", ["tsx", "watch", "src/server.ts"], path.join(root, "backend"), {
     DATABASE_URL,
     PORT: "3001",
+    LISTEN_HOST: HOST,
     BETTER_AUTH_URL: "http://localhost:3000",
     PLANNER_ACCESS: "*",
   });
   await waitFor("http://localhost:3001/api/health");
 
   // 3. Frontend (Better Auth stores its users in the same database)
-  run("frontend", "npx", ["next", "dev"], path.join(root, "frontend"), {
+  run("frontend", "npx", ["next", "dev", "--hostname", HOST], path.join(root, "frontend"), {
     NEXT_PUBLIC_API_URL: "http://localhost:3001/api",
     DATABASE_URL,
     BETTER_AUTH_SECRET: "dev-secret-0123456789abcdef0123456789abcdef",
