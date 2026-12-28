@@ -45,7 +45,7 @@ export function InvestmentAccounts({ accounts, onChange }: { accounts: Investmen
 function AccountCard({ account: a, onChange }: { account: InvestmentAccount; onChange: () => void }) {
   const [feeOpen, setFeeOpen] = useState(false);
   return (
-    <li className="bg-surface border border-line rounded-2xl p-4 sm:p-5">
+    <li className="min-w-0 bg-surface border border-line rounded-2xl p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <Link href={`/accounts/${a.id}`} className="font-semibold text-fg hover:underline truncate block">
