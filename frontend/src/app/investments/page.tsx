@@ -9,6 +9,7 @@ import { Analysis } from "@/components/investments/Analysis";
 import { Holdings } from "@/components/investments/Holdings";
 import { IncomeAndFees } from "@/components/investments/IncomeAndFees";
 import { Overview } from "@/components/investments/Overview";
+import { Sources } from "@/components/investments/Sources";
 import { TargetMix } from "@/components/investments/TargetMix";
 import { Tax } from "@/components/investments/Tax";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
@@ -25,6 +26,7 @@ const VIEWS = [
   { id: "income", label: "Income and fees" },
   { id: "tax", label: "Tax" },
   { id: "target", label: "Target mix" },
+  { id: "sources", label: "Sources" },
 ];
 
 export default function InvestmentsPage() {
@@ -112,6 +114,7 @@ function Investments() {
           {view === "analysis" && <Analysis data={data} account={account} />}
           {view === "income" && <IncomeAndFees data={data} account={account} />}
           {view === "tax" && <Tax key={account} data={data} account={account} />}
+          {view === "sources" && <Sources key={account} data={data} account={account} />}
           {view === "target" && <TargetMix key={JSON.stringify(data.settings)} data={data} onSaved={() => load()} />}
         </>
       )}

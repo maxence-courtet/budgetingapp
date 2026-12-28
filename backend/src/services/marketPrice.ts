@@ -6,6 +6,8 @@ interface QuoteResult {
   change: number;
   changePercent: number;
   marketCap?: number;
+  /** When the price was set on the market, if the source says so. */
+  at: string | null;
 }
 
 interface CacheEntry {
@@ -15,6 +17,9 @@ interface CacheEntry {
 
 const CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
 const cache = new Map<string, CacheEntry>();
+
+/** From seconds since 1970. */
+const moment = (seconds: unknown) => (typeof seconds === "number" && seconds > 0 ? new Date(seconds * 1000).toISOString() : null);
 
 export async function getQuote(ticker: string): Promise<QuoteResult> {
   const upperTicker = ticker.toUpperCase();
@@ -54,6 +59,7 @@ async function fetchChartQuote(ticker: string): Promise<QuoteResult> {
     name: meta.longName ?? meta.shortName ?? ticker,
     change,
     changePercent: previous ? (change / previous) * 100 : 0,
+    at: moment(meta.regularMarketTime),
   };
 }
 
@@ -96,7 +102,7 @@ export async function getCoinQuotes(priceIds: string[], currency: string): Promi
     const cur = currency.toLowerCase();
     const ids = missing.map((id) => id.slice(COINGECKO.length)).join(",");
     const res = await fetch(
-      `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(ids)}&vs_currencies=${cur}&include_24hr_change=true`,
+      `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(ids)}&vs_currencies=${cur}&include_24hr_change=true&include_last_updated_at=true`,
       { signal: AbortSignal.timeout(8000) }
     );
     if (!res.ok) throw new Error(`CoinGecko returned ${res.status}`);
@@ -106,7 +112,7 @@ export async function getCoinQuotes(priceIds: string[], currency: string): Promi
       const price = row?.[cur];
       if (typeof price !== "number") continue;
       const changePercent = row[`${cur}_24h_change`] ?? 0;
-      const data = { price, currency, name: "", change: price - price / (1 + changePercent / 100), changePercent };
+      const data = { price, currency, name: "", change: price - price / (1 + changePercent / 100), changePercent, at: moment(row.last_updated_at) };
       coinCache.set(`${id}:${currency}`, { data, fetchedAt: Date.now() });
       out.set(id, data);
     }

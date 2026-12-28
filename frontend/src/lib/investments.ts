@@ -28,6 +28,10 @@ export interface Holding {
   price: number | null;
   currency: string | null;
   priceSource: "live" | "statement" | "none";
+  provider: "Yahoo Finance" | "CoinGecko";
+  priceAt: string | null;
+  rate: number | null;
+  statementQuantity: number | null;
   dayPct: number | null;
   value: number;
   cost: number;
@@ -66,6 +70,7 @@ export interface Dashboard {
   /** Last day the income and fees run to, and the day a year before it. */
   lastDay: string;
   yearAgo: string;
+  rates: { currency: string; rate: number; at: string | null }[];
   prices: { live: number; statement: number; none: number };
   accounts: {
     id: string;
@@ -75,6 +80,7 @@ export interface Dashboard {
     holdingsValue: number;
     total: number;
     statementDate: string | null;
+    since: { trades: number; transfers: number; income: number; fees: number };
     holdings: { ticker: string; quantity: number; currentValue: number }[];
   }[];
   /** By account id, and "all". */

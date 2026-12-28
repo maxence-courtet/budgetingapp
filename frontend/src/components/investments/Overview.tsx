@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { InvestmentAccounts } from "@/components/InvestmentAccounts";
 import { Section } from "@/components/planner/Section";
 import { plural } from "@/lib/date";
@@ -22,7 +23,7 @@ export function Overview({ data, account, onChange }: PartProps & { onChange: ()
         <p className="mt-3 text-base text-fg-2">
           {v.putIn > 0 ? <><span className={`font-medium ${tone(v.gain)}`}>{wholeChange(v.gain)} ({percentChange(v.gainPct)})</span> on {whole(v.putIn)} put in</> : "Record a transfer into the account to see your gain."}
         </p>
-        <p className="mt-1 text-xs text-muted">{priceNote(data)}</p>
+        <p className="mt-1 text-xs text-muted">{priceNote(data)} {data.holdings.length > 0 && <Link href="/investments?view=sources" className="underline underline-offset-4 hover:text-fg">See the sources</Link>}</p>
         <dl className="mt-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-x-6 gap-y-5 border-t border-line pt-5">
           <Figure name="Last trading day" value={v.dayChange === null ? "–" : wholeChange(v.dayChange)} note={percentChange(v.dayChangePct, 2)} className={tone(v.dayChange)} />
           <Figure name="Return per year" value={percentChange(v.moneyWeighted)} note="counting when you paid in" className={tone(v.moneyWeighted)} />

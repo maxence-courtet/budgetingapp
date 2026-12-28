@@ -144,7 +144,7 @@ All feature work is on `feature/life-hub-expansion`. **Never merge or push direc
   They turn it on in Settings → Your Hive. Everyone else sees no menu, no switch and no tools. The dev environment sets `*`.
 
 ### Phase 12 — Investments dashboard
-- `/investments` has six views in the URL (`?view=`): overview, holdings, analysis, income and fees, tax, target mix. All read `GET /api/investments/dashboard`.
+- `/investments` has seven views in the URL (`?view=`): overview, holdings, analysis, income and fees, tax, target mix, sources (where each number comes from and how fresh it is). All read `GET /api/investments/dashboard`.
 - **Statement** (`InvestmentStatement`, one per investment account): what the broker says the account holds on a day, with its deposits, income, fees and year-end values. `PUT /api/investments/statements/:accountId`; fields in `backend/src/services/statement.ts`. Trades and transactions dated up to that day are already in it; later ones are added on top.
 - **Values** (`InvestmentValue`): value and money put in per account and day. A statement brings its history; after that a day is recorded when the page is opened.
 - Prices: Yahoo for tickers, CoinGecko for a position with `priceId: "coingecko:<id>"`, else the statement's own price. `?prices=statement` values everything at statement prices, to compare with the broker.

@@ -146,6 +146,8 @@ export interface PricedPosition extends Position {
   value: number;
   /** live = priced now, statement = the statement's price, none = no price (value is what it cost, or 0 if the statement had none). */
   priceSource: "live" | "statement" | "none";
+  /** When a live price was set on the market. */
+  priceAt: string | null;
   dayChange: number | null;
   dayChangePercent: number | null;
 }
@@ -162,7 +164,7 @@ export async function pricePositions(positions: Position[], base: string, live =
   rates.set(base, 1);
 
   return positions.map((p) => {
-    const none = { ...p, price: null, priceCurrency: p.currency, fx: null, value: 0, priceSource: "none" as const, dayChange: null, dayChangePercent: null };
+    const none = { ...p, price: null, priceCurrency: p.currency, fx: null, value: 0, priceSource: "none" as const, priceAt: null, dayChange: null, dayChangePercent: null };
     if (p.quantity <= HELD) return none;
     const q = isCoinId(p.priceId) ? coinQuotes.get(p.priceId) : quotes.get(p.priceId.toUpperCase());
     if (q?.price) {
@@ -178,6 +180,7 @@ export async function pricePositions(positions: Position[], base: string, live =
           fx,
           value: p.quantity * q.price * factor * fx,
           priceSource: "live" as const,
+          priceAt: q.at,
           dayChange: q.change * factor * p.quantity * fx,
           dayChangePercent: q.changePercent,
         };

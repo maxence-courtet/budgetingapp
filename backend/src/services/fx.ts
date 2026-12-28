@@ -46,6 +46,12 @@ export async function fxRate(from: string, to: string, date?: Date): Promise<num
   return rate;
 }
 
+/** When today's rate between two currencies was last fetched, if it was. */
+export function fxCheckedAt(from: string, to: string): string | null {
+  const hit = cache.get(`${from.toUpperCase()}${to.toUpperCase()}:now`);
+  return hit ? new Date(hit.at).toISOString() : null;
+}
+
 /** Today's rates for several currencies into `to`; currencies without a rate are left out. */
 export async function fxRates(from: string[], to: string): Promise<Map<string, number>> {
   const out = new Map<string, number>();

@@ -1,7 +1,8 @@
 import type { Transaction } from "@prisma/client";
 import prisma from "./prisma";
 import { endOfTodayUtc, todayUtc } from "./validate";
-import { clearCache, clearCoinCache } from "./marketPrice";
+import { fxCheckedAt } from "./fx";
+import { clearCache, clearCoinCache, isCoinId } from "./marketPrice";
 import { getStatements, positionsOf, PricedPosition, pricePositions, statementEnd, tradeCashByAccount } from "./portfolio";
 import type { Statement } from "./statement";
 
@@ -195,7 +196,7 @@ function since(a: Account, txns: Transaction[], trades: Awaited<ReturnType<typeo
   for (const t of trades) {
     if (t.accountId === a.id && t.date.getTime() > after && t.fees > 0) fees.push({ date: iso(t.date), kind: "Trading fee", amount: t.fees * (t.fxRate ?? 1) });
   }
-  return { flows, income, fees };
+  return { flows, income, fees, trades: trades.filter((t) => t.accountId === a.id && t.date.getTime() > after).length };
 }
 
 const SHARES = "Single stocks";
@@ -280,6 +281,7 @@ export async function dashboard(userId: string, { live = true } = {}) {
     const day = held.filter((p) => p.dayChange !== null);
     return {
       account: a,
+      since: { trades: after.trades, transfers: after.flows.length, income: after.income.length, fees: after.fees.length },
       dates, values, putIn, flows, paid,
       cash: a.cash,
       income: [...(s?.data.income ?? []).map((r) => ({ ...r, symbol: r.symbol ?? null, currency: r.currency ?? null })), ...after.income],
@@ -380,6 +382,11 @@ export async function dashboard(userId: string, { live = true } = {}) {
       price: p.price,
       currency: p.priceCurrency,
       priceSource: p.priceSource,
+      /** Who is asked for its live price, and when the price it answered with was set. */
+      provider: isCoinId(p.priceId) ? "CoinGecko" : "Yahoo Finance",
+      priceAt: p.priceAt,
+      rate: p.fx,
+      statementQuantity: p.statement ? p.statement.quantity : null,
       dayPct: p.dayChangePercent,
       value: p.value,
       cost: p.cost,
@@ -454,7 +461,13 @@ export async function dashboard(userId: string, { live = true } = {}) {
       statement: held.filter((p) => p.priceSource === "statement").length,
       none: noPrice.length,
     },
-    accounts: accounts.map((a) => ({
+    /** Exchange rates the values use, and when they were fetched (null: the statement's own rate). */
+    rates: [...new Map(held.filter((p) => p.fx != null && p.priceCurrency && p.priceCurrency !== user.currency).map((p) => [p.priceCurrency!, p])).values()].map((p) => ({
+      currency: p.priceCurrency!,
+      rate: p.fx!,
+      at: p.priceSource === "live" ? fxCheckedAt(p.priceCurrency!, user.currency) : null,
+    })),
+    accounts: parts.map(({ account: a, since }) => ({
       id: a.id,
       name: a.name,
       type: a.type,
@@ -462,6 +475,8 @@ export async function dashboard(userId: string, { live = true } = {}) {
       holdingsValue: a.holdingsValue,
       total: a.total,
       statementDate: a.statement ? iso(a.statement.asOf) : null,
+      /** What was added in Hive after the statement (or ever, without one). */
+      since,
       holdings: a.positions.filter((p) => p.quantity > HELD).map((p) => ({ ticker: p.symbol, quantity: p.quantity, currentValue: p.value })),
     })),
     views,
