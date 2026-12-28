@@ -23,6 +23,14 @@
   /* Transaction amounts: money in (green) and money out (red), 4.5:1 or more on the surfaces. */
   --gain: #15803d;
   --loss: #b91c1c;
+  /* Chart series, in this order (adjacent colours stay apart for colour-blind readers). */
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --chart-4: #f2a600;
+  --chart-5: #ee7fac;
+  --chart-6: #008a17;
+  --chart-7: #6a4ce2;
 }
 
 :root[data-theme="dark"] {
@@ -43,6 +51,13 @@
   --neg: #ff9a62;
   --gain: #4ade80;
   --loss: #f87171;
+  --chart-1: #338ced;
+  --chart-2: #e76624;
+  --chart-3: #00a888;
+  --chart-4: #d28e05;
+  --chart-5: #e24d8b;
+  --chart-6: #0aac23;
+  --chart-7: #9887ef;
 }
 
 /* Accent presets: light-mode values keep 4.5:1 with white text, dark-mode values with near-black text. */

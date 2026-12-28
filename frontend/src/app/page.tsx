@@ -141,7 +141,7 @@ export default function Dashboard() {
           </p>
           <p className="text-sm text-muted">
             {netWorth && netWorth.investments > 0
-              ? `${signed(cashTotal)} cash · ${signed(netWorth.investments)} investments`
+              ? `${signed(netWorth.total - netWorth.investments)} cash · ${signed(netWorth.investments)} investments`
               : `across ${accounts.length} account${accounts.length !== 1 ? "s" : ""}`}
           </p>
         </div>

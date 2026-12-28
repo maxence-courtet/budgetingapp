@@ -1,5 +1,7 @@
 // Creates the demo account and fills it with sample data through the real sign-up and API
 // (run by start.mjs on first launch). Usage: cd dev && npm run seed   (frontend and backend must be running)
+import { sampleInvestments } from "./sample-investments.mjs";
+
 const APP = "http://localhost:3000";
 const API = "http://localhost:3001/api";
 const DEMO = { email: "demo@hive.local", password: "hive-demo-password", name: "Demo" };
@@ -42,6 +44,13 @@ const tx = [
 ];
 for (const [type, ago, amount, description, cat, accts] of tx)
   await post("/transactions", { type, date: d(ago), amount, description, status: "PAID", categoryId: cats[cat], monthId: month.id, ...accts });
+// Two made-up investment accounts, each with a statement and its trades.
+for (const { name, statement, trades } of sampleInvestments()) {
+  const account = await post("/accounts", { name, type: "investment" });
+  for (const t of trades) await post("/investments/trades", { ...t, accountId: account.id });
+  const r = await fetch(`${API}/investments/statements/${account.id}`, { method: "PUT", headers: H, body: JSON.stringify(statement) });
+  if (!r.ok) throw new Error(`Statement for ${name}: ${r.status} ${await r.text()}`);
+}
 const habits = [];
 for (const [name, rate] of [["Morning run", 0.6], ["Read 20 minutes", 0.9], ["No sugar", 0.3]]) {
   const h = await post("/habits", { name, frequency: "DAILY" }); habits.push(h);

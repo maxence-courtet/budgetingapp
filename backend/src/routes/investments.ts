@@ -1,9 +1,12 @@
 import { Router } from "express";
 import { authMiddleware } from "../middleware/auth";
 import prisma from "../services/prisma";
-import { aggregateHoldings, findOversell, priceHoldings, tradeCashByAccount } from "../services/portfolio";
+import type { Prisma } from "@prisma/client";
+import { findOversell, getStatements } from "../services/portfolio";
+import { dashboard, DEFAULT_SETTINGS, InvestmentSettings, portfolio, refreshPrices } from "../services/investmentDashboard";
+import { readStatement } from "../services/statement";
 import { fxRate } from "../services/fx";
-import { getQuote, clearCache } from "../services/marketPrice";
+import { getQuote } from "../services/marketPrice";
 import { BadRequest, date as parseDate, num, oneOf, text, endOfTodayUtc } from "../services/validate";
 
 const ASSET_TYPES = ["STOCK", "ETF", "CRYPTO", "OTHER"] as const;
@@ -47,11 +50,11 @@ async function tradeCurrency(userId: string, body: Record<string, unknown>, date
 }
 
 /** Reject a trade set that sells more of a ticker than was held at that point. */
-async function assertNoOversell(userId: string, candidate: ReturnType<typeof checkTrade>, replacingId?: string) {
+async function assertNoOversell(userId: string, candidate: ReturnType<typeof checkTrade> & { accountId: string }, replacingId?: string) {
   const others = await prisma.investmentTrade.findMany({
     where: { userId, ticker: candidate.ticker, ...(replacingId ? { id: { not: replacingId } } : {}) },
   });
-  if (findOversell([...others, candidate])) {
+  if (findOversell([...others, candidate], await getStatements(userId))) {
     throw new BadRequest(`This would sell more ${candidate.ticker} than you held on that date`);
   }
 }
@@ -98,7 +101,7 @@ router.post("/trades", async (req, res) => {
   const account = await prisma.account.findFirst({ where: { id: accountId, userId } });
   if (!account) return res.status(404).json({ error: "Account not found" });
   if (account.type !== "investment") return res.status(400).json({ error: NOT_INVESTMENT });
-  await assertNoOversell(userId, fields);
+  await assertNoOversell(userId, { ...fields, accountId: account.id });
   const money = await tradeCurrency(userId, req.body, fields.date);
 
   const trade = await prisma.investmentTrade.create({
@@ -133,11 +136,12 @@ router.put("/trades/:id", async (req, res) => {
     fees: body.fees ?? trade.fees,
     date: body.date ?? trade.date.toISOString(),
   });
-  await assertNoOversell(userId, fields, id);
+  const checked = { ...fields, accountId: body.accountId !== undefined ? String(body.accountId) : trade.accountId };
+  await assertNoOversell(userId, checked, id);
   // An earlier buy can't be reduced below what later sells need either: re-check the old ticker too.
   if (fields.ticker !== trade.ticker) {
     const rest = await prisma.investmentTrade.findMany({ where: { userId, ticker: trade.ticker, id: { not: id } } });
-    if (findOversell(rest)) throw new BadRequest(`Later ${trade.ticker} sells would exceed what you hold`);
+    if (findOversell(rest, await getStatements(userId))) throw new BadRequest(`Later ${trade.ticker} sells would exceed what you hold`);
   }
 
   let accountId = trade.accountId;
@@ -175,7 +179,7 @@ router.delete("/trades/:id", async (req, res) => {
 
   if (trade.tradeType === "BUY") {
     const rest = await prisma.investmentTrade.findMany({ where: { userId, ticker: trade.ticker, id: { not: id } } });
-    if (findOversell(rest)) {
+    if (findOversell(rest, await getStatements(userId))) {
       return res.status(409).json({ error: `Delete the later ${trade.ticker} sells first: they depend on this buy` });
     }
   }
@@ -228,111 +232,74 @@ router.post("/fees", async (req, res) => {
   }
 });
 
-// Portfolio — aggregate trades into holdings with live prices
+// Portfolio: holdings with live prices, and each investment account with its cash.
 router.get("/portfolio", async (req, res) => {
-  const userId = req.userId!;
+  // ?refresh=1 skips the price cache.
+  if (req.query.refresh) refreshPrices();
+  res.json(await portfolio(req.userId!));
+});
 
-  const trades = await prisma.investmentTrade.findMany({
-    where: { userId },
-    orderBy: { date: "asc" },
-  });
+// Everything the Investments page shows. ?refresh=1 skips the price cache; ?prices=statement values the accounts at
+// their statements' own prices, to compare with the broker's figures.
+router.get("/dashboard", async (req, res) => {
+  if (req.query.refresh) refreshPrices();
+  res.json(await dashboard(req.userId!, { live: req.query.prices !== "statement" }));
+});
 
-  const holdings = aggregateHoldings(trades);
-
-  // Live prices in each asset's currency, converted to the user's (?refresh=1 skips the price cache).
-  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { currency: true } });
-  if (req.query.refresh) clearCache(holdings.map((h) => h.ticker));
-  const prices = await priceHoldings(holdings, user.currency);
-
-  const portfolio = holdings.map((h) => {
-    const p = prices.get(h.ticker)!;
-    const avgCostBasis = h.quantity > 0 ? h.totalCost / h.quantity : 0;
-    const costBasisTotal = h.totalCost;
-    // No price or no exchange rate: value the position at cost rather than at 0.
-    const priceAvailable = p.priced;
-    const currentValue = p.value;
-    const gainLoss = priceAvailable ? currentValue - costBasisTotal : null;
-    const gainLossPct = gainLoss !== null && costBasisTotal > 0 ? (gainLoss / costBasisTotal) * 100 : null;
-
-    return {
-      ticker: h.ticker,
-      assetType: h.assetType,
-      name: p.name ?? h.ticker,
-      quantity: h.quantity,
-      // In the user's currency.
-      avgCostBasis,
-      costBasisTotal,
-      currentValue,
-      gainLoss,
-      gainLossPct,
-      // In the asset's own currency.
-      currentPrice: p.price,
-      currency: p.currency,
-      fxRate: p.fx,
-      priceAvailable,
-      dayChange: p.dayChange,
-      dayChangePercent: p.dayChangePercent,
-    };
-  });
-
-  const priced = portfolio.filter((h) => h.priceAvailable);
-  const totalValue = portfolio.reduce((s, h) => s + h.currentValue, 0);
-  const totalGainLoss = priced.reduce((s, h) => s + (h.gainLoss ?? 0), 0);
-  const pricedCost = priced.reduce((s, h) => s + h.costBasisTotal, 0);
-  const currencies = [...new Set(portfolio.map((h) => h.currency).filter((c): c is string => !!c && c !== user.currency))];
-
-  // Investment accounts (and any other account holding trades), each with its cash and its own holdings.
-  const valueOf = (ticker: string, quantity: number, cost: number) => {
-    const p = prices.get(ticker);
-    return p?.priced && p.price != null && p.fx != null ? quantity * p.price * p.fx : cost;
+// Target mix and alert limits.
+router.put("/settings", async (req, res) => {
+  const { targets, drift, fall } = req.body ?? {};
+  const settings: InvestmentSettings = {
+    targets: null,
+    drift: num(drift, "drift", { optional: true, min: 1 }) ?? DEFAULT_SETTINGS.drift,
+    fall: num(fall, "fall", { optional: true, min: 1 }) ?? DEFAULT_SETTINGS.fall,
   };
-  const [accounts, txnSums, cashFromTrades] = await Promise.all([
-    prisma.account.findMany({
-      where: { userId, OR: [{ type: "investment" }, { investmentTrades: { some: {} } }] },
-      orderBy: { name: "asc" },
-    }),
-    Promise.all([
-      prisma.transaction.groupBy({
-        by: ["toAccountId"],
-        where: { userId, status: "PAID", date: { lte: endOfTodayUtc() }, toAccountId: { not: null } },
-        _sum: { amount: true },
-      }),
-      prisma.transaction.groupBy({
-        by: ["fromAccountId"],
-        where: { userId, status: "PAID", date: { lte: endOfTodayUtc() }, fromAccountId: { not: null } },
-        _sum: { amount: true },
-      }),
-    ]),
-    tradeCashByAccount(userId),
-  ]);
-  const inBy = new Map(txnSums[0].map((g) => [g.toAccountId, g._sum.amount ?? 0]));
-  const outBy = new Map(txnSums[1].map((g) => [g.fromAccountId, g._sum.amount ?? 0]));
-  const byAccount = accounts.map((a) => {
-    const own = aggregateHoldings(trades.filter((t) => t.accountId === a.id)).map((h) => {
-      const value = valueOf(h.ticker, h.quantity, h.totalCost);
-      return { ticker: h.ticker, assetType: h.assetType, quantity: h.quantity, costBasisTotal: h.totalCost, currentValue: value };
-    });
-    const cash = (inBy.get(a.id) ?? 0) - (outBy.get(a.id) ?? 0) + (cashFromTrades.get(a.id) ?? 0);
-    const holdingsValue = own.reduce((s, h) => s + h.currentValue, 0);
-    return { id: a.id, name: a.name, type: a.type, cash, holdingsValue, total: cash + holdingsValue, holdings: own };
-  });
+  if (targets != null) {
+    if (typeof targets !== "object" || Array.isArray(targets)) throw new BadRequest("targets must be an object of percentages");
+    const rows = Object.entries(targets).slice(0, 50).map(([k, v]) => [k.slice(0, 120), num(v, `Target for ${k}`, { min: 0 })!] as const);
+    const total = rows.reduce((s, [, v]) => s + v, 0);
+    if (Math.abs(total - 100) > 0.01) throw new BadRequest(`Targets add up to ${Math.round(total * 10) / 10}%; they need to reach 100%`);
+    settings.targets = Object.fromEntries(rows);
+  }
+  await prisma.user.update({ where: { id: req.userId! }, data: { investmentSettings: settings as unknown as Prisma.InputJsonValue } });
+  res.json(settings);
+});
 
-  res.json({
-    accounts: byAccount,
-    holdings: portfolio,
-    summary: {
-      totalValue,
-      totalCostBasis: portfolio.reduce((s, h) => s + h.costBasisTotal, 0),
-      totalGainLoss,
-      totalGainLossPct: pricedCost > 0 ? (totalGainLoss / pricedCost) * 100 : 0,
-      holdingsCount: portfolio.length,
-      unpricedCount: portfolio.length - priced.length,
-      // Currencies other than the user's that holdings are priced in (converted at today's rates).
-      currencies,
-      baseCurrency: user.currency,
-      lastUpdated: priced.length ? new Date().toISOString() : null,
-    },
-  });
+// Set (or replace) what an account's statement says; see services/statement.ts for the fields.
+router.put("/statements/:accountId", async (req, res) => {
+  const userId = req.userId!;
+  const account = await prisma.account.findFirst({ where: { id: req.params.accountId, userId } });
+  if (!account) return res.status(404).json({ error: "Account not found" });
+  if (account.type !== "investment") return res.status(400).json({ error: NOT_INVESTMENT });
+  const { asOf, data, history } = readStatement(req.body);
+  const day = new Date(asOf);
+  if (day > endOfTodayUtc()) throw new BadRequest("A statement can't be dated in the future");
+  const row = { asOf: day, data: data as unknown as Prisma.InputJsonValue };
+  await prisma.$transaction([
+    prisma.investmentStatement.upsert({
+      where: { accountId: account.id },
+      create: { ...row, accountId: account.id, userId },
+      update: row,
+    }),
+    // The statement knows its period best; days recorded after it stay.
+    prisma.investmentValue.deleteMany({ where: { accountId: account.id, date: { lte: day } } }),
+    prisma.investmentValue.createMany({
+      data: history.map(([date, value, putIn]) => ({ date: new Date(date), value, putIn, accountId: account.id, userId })),
+    }),
+  ]);
+  res.json({ accountId: account.id, asOf, positions: data.positions.length, history: history.length });
+});
+
+// Take a statement away: the account counts from its own transactions and trades again.
+router.delete("/statements/:accountId", async (req, res) => {
+  const where = { accountId: req.params.accountId, userId: req.userId! };
+  const statement = await prisma.investmentStatement.findFirst({ where });
+  if (!statement) return res.status(404).json({ error: "This account has no statement" });
+  await prisma.$transaction([
+    prisma.investmentValue.deleteMany({ where: { ...where, date: { lte: statement.asOf } } }),
+    prisma.investmentStatement.delete({ where: { id: statement.id } }),
+  ]);
+  res.status(204).send();
 });
 
 // Exchange rate: value of 1 `from` in `to` (default: the user's currency), today or on ?date=YYYY-MM-DD

@@ -1,8 +1,9 @@
 import { InvestmentTrade } from "@prisma/client";
 import prisma from "./prisma";
 import { endOfTodayUtc } from "./validate";
-import { getQuotes } from "./marketPrice";
+import { getCoinQuotes, getQuotes, isCoinId } from "./marketPrice";
 import { fxRates, majorUnit } from "./fx";
+import type { Statement, StatementPosition } from "./statement";
 
 type CashTrade = Pick<InvestmentTrade, "tradeType" | "quantity" | "pricePerUnit" | "fees" | "fxRate">;
 
@@ -17,117 +18,175 @@ export function tradeCash(t: CashTrade): number {
   return (t.tradeType === "BUY" ? -(gross + t.fees) : gross - t.fees) * (t.fxRate ?? 1);
 }
 
-/** Cash effect of each account's trades up to today, by account id. */
+/** The end of a statement's last day: what is dated later comes on top of the statement. */
+export const statementEnd = (s: { asOf: Date }) => new Date(s.asOf.getTime() + 86_400_000 - 1);
+
+export async function getStatements(userId: string, accountId?: string): Promise<Map<string, Statement>> {
+  const rows = await prisma.investmentStatement.findMany({ where: { userId, ...(accountId ? { accountId } : {}) } });
+  return new Map(rows.map((r) => [r.accountId, r as unknown as Statement]));
+}
+
+export const statementCash = (s: Statement) => s.data.cash.reduce((sum, c) => sum + c.amount * c.rate, 0);
+
+/**
+ * What to add to an account's paid transactions to get its cash, by account id: the effect of its trades up to today.
+ * An account with a statement starts from the statement's cash instead, so its earlier transactions and trades are
+ * taken back out here.
+ */
 export async function tradeCashByAccount(userId: string, accountId?: string): Promise<Map<string, number>> {
-  const trades = await prisma.investmentTrade.findMany({
-    where: { userId, date: { lte: endOfTodayUtc() }, ...(accountId ? { accountId } : {}) },
-    select: { accountId: true, tradeType: true, quantity: true, pricePerUnit: true, fees: true, fxRate: true },
-  });
+  const [trades, statements] = await Promise.all([
+    prisma.investmentTrade.findMany({
+      where: { userId, date: { lte: endOfTodayUtc() }, ...(accountId ? { accountId } : {}) },
+      select: { accountId: true, tradeType: true, quantity: true, pricePerUnit: true, fees: true, fxRate: true, date: true },
+    }),
+    getStatements(userId, accountId),
+  ]);
   const out = new Map<string, number>();
-  for (const t of trades) out.set(t.accountId, (out.get(t.accountId) ?? 0) + tradeCash(t));
+  for (const t of trades) {
+    const s = statements.get(t.accountId);
+    if (s && t.date <= statementEnd(s)) continue;
+    out.set(t.accountId, (out.get(t.accountId) ?? 0) + tradeCash(t));
+  }
+  for (const [id, s] of statements) {
+    const upTo = { userId, status: "PAID", date: { lte: statementEnd(s) } };
+    const [i, o] = await Promise.all([
+      prisma.transaction.aggregate({ where: { ...upTo, toAccountId: id }, _sum: { amount: true } }),
+      prisma.transaction.aggregate({ where: { ...upTo, fromAccountId: id }, _sum: { amount: true } }),
+    ]);
+    out.set(id, (out.get(id) ?? 0) + statementCash(s) - (i._sum.amount ?? 0) + (o._sum.amount ?? 0));
+  }
   return out;
 }
 
-export interface Holding {
-  ticker: string;
-  assetType: string;
-  quantity: number;
-  /** Cost basis in the user's currency (each trade at its own exchange rate). */
-  totalCost: number;
-  totalFees: number;
-  /** Currency the trades were made in (the latest trade's), null for the user's own. */
-  currency: string | null;
-}
+/** "BTC-USD" and "BTC" are the same coin. */
+const sameAs = (t: { ticker: string; assetType: string }) => (t.assetType === "CRYPTO" ? t.ticker.replace(/-[A-Z]{3}$/, "") : t.ticker);
 
-/** Aggregate trades (oldest first) into open positions with their cost basis. */
-export function aggregateHoldings(trades: InvestmentTrade[]): Holding[] {
-  const holdingsMap = new Map<string, Holding>();
-
-  for (const trade of trades) {
-    const existing = holdingsMap.get(trade.ticker) ?? {
-      ticker: trade.ticker,
-      assetType: trade.assetType,
-      quantity: 0,
-      totalCost: 0,
-      totalFees: 0,
-      currency: null,
-    };
-    const rate = trade.fxRate ?? 1;
-    existing.currency = trade.currency ?? existing.currency;
-
-    if (trade.tradeType === "BUY") {
-      // Buy fees are part of what the position cost.
-      existing.quantity += trade.quantity;
-      existing.totalCost += (trade.quantity * trade.pricePerUnit + trade.fees) * rate;
-    } else {
-      // Remove the sold share of the cost basis at the average cost before the sale.
-      const before = existing.quantity;
-      const avgCost = before > 0 ? existing.totalCost / before : 0;
-      const sold = Math.min(trade.quantity, Math.max(before, 0));
-      existing.quantity -= trade.quantity;
-      existing.totalCost = Math.max(existing.totalCost - avgCost * sold, 0);
-    }
-    existing.totalFees += trade.fees * rate;
-    holdingsMap.set(trade.ticker, existing);
-  }
-
-  // Filter out fully sold positions
-  return Array.from(holdingsMap.values()).filter((h) => h.quantity > 0.000001);
-}
-
-/** Quantity held of each ticker after replaying trades in date order; the first ticker that ever goes negative, if any. */
-export function findOversell(trades: Pick<InvestmentTrade, "ticker" | "tradeType" | "quantity" | "date">[]): string | null {
+/**
+ * Replays trades in date order and gives the first ticker that ever goes negative, if any.
+ * Accounts with a statement start from what it says they hold; their trades up to its date are already in it.
+ */
+export function findOversell(
+  trades: Pick<InvestmentTrade, "accountId" | "assetType" | "ticker" | "tradeType" | "quantity" | "date">[],
+  statements: Map<string, Statement>,
+): string | null {
   const held = new Map<string, number>();
-  const sorted = [...trades].sort((a, b) => a.date.getTime() - b.date.getTime() || (a.tradeType === "BUY" ? -1 : 1));
-  for (const t of sorted) {
-    const q = (held.get(t.ticker) ?? 0) + (t.tradeType === "BUY" ? t.quantity : -t.quantity);
+  for (const s of statements.values()) for (const p of s.data.positions) held.set(p.symbol, (held.get(p.symbol) ?? 0) + p.quantity);
+  const later = trades.filter((t) => {
+    const s = statements.get(t.accountId);
+    return !s || t.date > statementEnd(s);
+  });
+  for (const t of later.sort((a, b) => a.date.getTime() - b.date.getTime() || (a.tradeType === "BUY" ? -1 : 1))) {
+    const symbol = held.has(sameAs(t)) ? sameAs(t) : t.ticker;
+    const q = (held.get(symbol) ?? 0) + (t.tradeType === "BUY" ? t.quantity : -t.quantity);
     if (q < -1e-9) return t.ticker;
-    held.set(t.ticker, q);
+    held.set(symbol, q);
   }
   return null;
 }
 
-export interface PricedHolding {
-  /** Live price in the asset's own currency (major unit), or null. */
-  price: number | null;
-  currency: string | null;
-  /** Today's value of 1 unit of that currency in the user's currency. */
-  fx: number | null;
-  /** Value in the user's currency; the cost basis when there is no price or no exchange rate. */
-  value: number;
-  priced: boolean;
+/** What an account holds of one investment, sold-out ones included. Money is in the user's currency. */
+export interface Position {
+  accountId: string;
+  symbol: string;
   name: string | null;
-  /** Today's change, in the user's currency. */
+  assetType: string;
+  quantity: number;
+  cost: number;
+  realised: number;
+  income: number;
+  /** Currency it was bought in, null for the user's own. */
+  currency: string | null;
+  priceId: string;
+  /** Its line in the account's statement, if it has one. */
+  statement: StatementPosition | null;
+}
+
+/** Positions per account: the statement's, if there is one, with the trades made since. */
+export function positionsOf(trades: InvestmentTrade[], statements: Map<string, Statement>): Position[] {
+  const all = new Map<string, Position>();
+  for (const [accountId, s] of statements) {
+    for (const p of s.data.positions) {
+      all.set(`${accountId}:${p.symbol}`, {
+        accountId, symbol: p.symbol, name: p.name, assetType: p.assetType, quantity: p.quantity, cost: p.cost,
+        realised: p.realised, income: p.income, currency: p.currency, priceId: p.priceId ?? p.symbol, statement: p,
+      });
+    }
+  }
+  const byDate = [...trades].sort((a, b) => a.date.getTime() - b.date.getTime() || (a.tradeType === "BUY" ? -1 : 1));
+  for (const t of byDate) {
+    const s = statements.get(t.accountId);
+    if (s && t.date <= statementEnd(s)) continue;
+    const short = `${t.accountId}:${sameAs(t)}`;
+    const key = all.has(short) ? short : `${t.accountId}:${t.ticker}`;
+    const p = all.get(key) ?? {
+      accountId: t.accountId, symbol: t.ticker, name: null, assetType: t.assetType, quantity: 0, cost: 0,
+      realised: 0, income: 0, currency: null, priceId: t.ticker, statement: null,
+    };
+    const rate = t.fxRate ?? 1;
+    if (!p.statement) p.currency = t.currency ?? p.currency;
+    if (t.tradeType === "BUY") {
+      p.quantity += t.quantity;
+      p.cost += (t.quantity * t.pricePerUnit + t.fees) * rate;
+    } else {
+      const share = p.quantity > 0 ? Math.min(t.quantity / p.quantity, 1) : 0;
+      const soldCost = p.cost * share;
+      p.realised += (t.quantity * t.pricePerUnit - t.fees) * rate - soldCost;
+      p.cost -= soldCost;
+      p.quantity = Math.max(p.quantity - t.quantity, 0);
+    }
+    all.set(key, p);
+  }
+  return [...all.values()];
+}
+
+export interface PricedPosition extends Position {
+  price: number | null;
+  priceCurrency: string | null;
+  fx: number | null;
+  value: number;
+  /** live = priced now, statement = the statement's price, none = no price (value is what it cost, or 0 if the statement had none). */
+  priceSource: "live" | "statement" | "none";
   dayChange: number | null;
   dayChangePercent: number | null;
 }
 
-/** Live value of each holding in the user's currency (`base`), by ticker. */
-export async function priceHoldings(holdings: Holding[], base: string): Promise<Map<string, PricedHolding>> {
-  const quotes = await getQuotes(holdings.map((h) => h.ticker));
-  const currencies = [...quotes.values()].map((q) => majorUnit(q.currency).currency);
-  const rates = await fxRates(currencies.filter((c) => c !== base), base);
+const HELD = 1e-9;
+
+/** Values positions in the user's currency (`base`). With `live` false, only the statements' own prices are used. */
+export async function pricePositions(positions: Position[], base: string, live = true): Promise<PricedPosition[]> {
+  const held = live ? positions.filter((p) => p.quantity > HELD) : [];
+  const coins = held.filter((p) => isCoinId(p.priceId)).map((p) => p.priceId);
+  const tickers = [...new Set(held.filter((p) => !isCoinId(p.priceId)).map((p) => p.priceId))];
+  const [quotes, coinQuotes] = await Promise.all([getQuotes(tickers), getCoinQuotes(coins, base)]);
+  const rates = await fxRates([...quotes.values()].map((q) => majorUnit(q.currency).currency).filter((c) => c !== base), base);
   rates.set(base, 1);
-  const out = new Map<string, PricedHolding>();
-  for (const h of holdings) {
-    const q = quotes.get(h.ticker);
-    if (!q?.price) {
-      out.set(h.ticker, { price: null, currency: h.currency, fx: null, value: h.totalCost, priced: false, name: null, dayChange: null, dayChangePercent: null });
-      continue;
+
+  return positions.map((p) => {
+    const none = { ...p, price: null, priceCurrency: p.currency, fx: null, value: 0, priceSource: "none" as const, dayChange: null, dayChangePercent: null };
+    if (p.quantity <= HELD) return none;
+    const q = isCoinId(p.priceId) ? coinQuotes.get(p.priceId) : quotes.get(p.priceId.toUpperCase());
+    if (q?.price) {
+      const { currency, factor } = majorUnit(q.currency);
+      const fx = rates.get(currency);
+      // A quote in another currency than the statement's is most likely another security with the same ticker.
+      if (fx != null && (!p.statement || p.statement.currency === currency)) {
+        return {
+          ...p,
+          name: p.name ?? (q.name || null),
+          price: q.price * factor,
+          priceCurrency: currency,
+          fx,
+          value: p.quantity * q.price * factor * fx,
+          priceSource: "live" as const,
+          dayChange: q.change * factor * p.quantity * fx,
+          dayChangePercent: q.changePercent,
+        };
+      }
     }
-    const { currency, factor } = majorUnit(q.currency);
-    const price = q.price * factor;
-    const fx = rates.get(currency) ?? null;
-    out.set(h.ticker, {
-      price,
-      currency,
-      fx,
-      value: fx != null ? h.quantity * price * fx : h.totalCost,
-      priced: fx != null,
-      name: q.name,
-      dayChange: fx != null ? q.change * factor * h.quantity * fx : null,
-      dayChangePercent: fx != null ? q.changePercent : null,
-    });
-  }
-  return out;
+    if (p.statement) {
+      const { price, currency, rate } = p.statement;
+      return price == null ? none : { ...none, price, priceCurrency: currency, fx: rate, value: p.quantity * price * rate, priceSource: "statement" as const };
+    }
+    return { ...none, value: p.cost };
+  });
 }

@@ -110,7 +110,7 @@ export async function requireHealthConsent(req: Request, res: Response, next: Ne
 router.get("/export", async (req, res) => {
   const userId = req.userId!;
   const where = { where: { userId } };
-  const [user, accounts, categories, budgetTemplates, budgetLines, months, transactions, trades, habits, habitLogs, fitnessEntries, fitnessPlans, fitnessPlanDays, goals, goalMilestones, notes, netWorthSnapshots, aiUsage, areas, projects, tasks, trainingPlans, trainingWorkouts, trainingSessions] =
+  const [user, accounts, categories, budgetTemplates, budgetLines, months, transactions, trades, habits, habitLogs, fitnessEntries, fitnessPlans, fitnessPlanDays, goals, goalMilestones, notes, netWorthSnapshots, aiUsage, areas, projects, tasks, trainingPlans, trainingWorkouts, trainingSessions, investmentStatements, investmentValues] =
     await Promise.all([
       prisma.user.findUniqueOrThrow({ where: { id: userId } }),
       prisma.account.findMany(where),
@@ -136,12 +136,14 @@ router.get("/export", async (req, res) => {
       prisma.trainingPlan.findMany(where),
       prisma.trainingWorkout.findMany(where),
       prisma.trainingSession.findMany(where),
+      prisma.investmentStatement.findMany(where),
+      prisma.investmentValue.findMany({ ...where, orderBy: { date: "asc" } }),
     ]);
   res.json({
     exportedAt: new Date().toISOString(),
     profile: user,
     money: { accounts, categories, budgetTemplates, budgetLines, months, transactions },
-    investments: { trades },
+    investments: { trades, statements: investmentStatements, values: investmentValues },
     habits: { habits, logs: habitLogs },
     fitness: { entries: fitnessEntries, plans: fitnessPlans, planDays: fitnessPlanDays },
     goals: { goals, milestones: goalMilestones },
@@ -177,6 +179,8 @@ router.delete("/", async (req, res) => {
     prisma.netWorthSnapshot.deleteMany(where),
     prisma.aiUsage.deleteMany(where),
     prisma.investmentTrade.deleteMany(where),
+    prisma.investmentStatement.deleteMany(where),
+    prisma.investmentValue.deleteMany(where),
     prisma.transaction.deleteMany(where),
     prisma.budgetTransactionDefinition.deleteMany(where),
     prisma.month.deleteMany(where),

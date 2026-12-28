@@ -10,11 +10,11 @@ import pg from "pg";
 // Parents before children, so foreign keys are satisfied while inserting.
 const TABLES = [
   "Account", "Category", "BudgetTemplate", "BudgetTransactionDefinition", "Month", "Transaction",
-  "InvestmentTrade", "Habit", "HabitLog", "FitnessEntry", "Goal", "GoalMilestone", "FitnessPlan",
+  "InvestmentTrade", "InvestmentStatement", "InvestmentValue", "Habit", "HabitLog", "FitnessEntry", "Goal", "GoalMilestone", "FitnessPlan",
   "FitnessPlanDay", "Note", "NetWorthSnapshot",
 ];
 // Preferences carried over with the data (not plan, sign-in or terms fields).
-const USER_FIELDS = ["currency", "modules", "onboardedAt", "healthConsentAt"];
+const USER_FIELDS = ["currency", "modules", "onboardedAt", "healthConsentAt", "investmentSettings"];
 
 const env = process.env;
 const ssl = (url) => (url && !url.includes(".railway.internal") ? { rejectUnauthorized: false } : false);

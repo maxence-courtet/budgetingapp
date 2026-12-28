@@ -1,5 +1,6 @@
 import { localISO } from '@/lib/date';
 import type { NewPlan, Plan, PlannedSession, PlanSettings, PlanSummary, SessionInput, WeekSettings, WorkoutInput } from '@/lib/training';
+import type { Dashboard, InvestmentSettings } from '@/lib/investments';
 import type { Area, PlannerGoal, Project, Task, TaskInput } from '@/lib/planner';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://budgetingapp-production-3aab.up.railway.app/api';
@@ -128,6 +129,9 @@ export const searchTransactions = (params: Record<string, string>) => {
 
 // Investments
 export const getPortfolio = (refresh = false) => fetchApi(`/investments/portfolio${refresh ? '?refresh=1' : ''}`);
+export const getInvestments = (refresh = false): Promise<Dashboard> => fetchApi(`/investments/dashboard${refresh ? '?refresh=1' : ''}`);
+export const saveInvestmentSettings = (data: InvestmentSettings): Promise<InvestmentSettings> =>
+  fetchApi('/investments/settings', { method: 'PUT', body: JSON.stringify(data) });
 export const getTrades = (params?: Record<string, string>) => {
   const qs = params ? '?' + new URLSearchParams(params).toString() : '';
   return fetchApi(`/investments/trades${qs}`);

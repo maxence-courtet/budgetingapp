@@ -75,3 +75,48 @@ export function clearCache(tickers?: string[]) {
   if (!tickers) return cache.clear();
   tickers.forEach((t) => cache.delete(t.toUpperCase()));
 }
+
+/** Coins are priced by their CoinGecko id, written "coingecko:bitcoin": symbols of small coins are not unique. */
+const COINGECKO = "coingecko:";
+const coinCache = new Map<string, CacheEntry>();
+
+export const isCoinId = (id: string) => id.startsWith(COINGECKO);
+
+/** Prices of coins in `currency`, fetched in one request (cached like quotes). Coins without a price are left out. */
+export async function getCoinQuotes(priceIds: string[], currency: string): Promise<Map<string, QuoteResult>> {
+  const out = new Map<string, QuoteResult>();
+  const missing: string[] = [];
+  for (const id of new Set(priceIds)) {
+    const hit = coinCache.get(`${id}:${currency}`);
+    if (hit && Date.now() - hit.fetchedAt < CACHE_TTL_MS) out.set(id, hit.data);
+    else missing.push(id);
+  }
+  if (!missing.length) return out;
+  try {
+    const cur = currency.toLowerCase();
+    const ids = missing.map((id) => id.slice(COINGECKO.length)).join(",");
+    const res = await fetch(
+      `https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(ids)}&vs_currencies=${cur}&include_24hr_change=true`,
+      { signal: AbortSignal.timeout(8000) }
+    );
+    if (!res.ok) throw new Error(`CoinGecko returned ${res.status}`);
+    const body = (await res.json()) as Record<string, Record<string, number | null>>;
+    for (const id of missing) {
+      const row = body[id.slice(COINGECKO.length)];
+      const price = row?.[cur];
+      if (typeof price !== "number") continue;
+      const changePercent = row[`${cur}_24h_change`] ?? 0;
+      const data = { price, currency, name: "", change: price - price / (1 + changePercent / 100), changePercent };
+      coinCache.set(`${id}:${currency}`, { data, fetchedAt: Date.now() });
+      out.set(id, data);
+    }
+  } catch (err) {
+    // The page falls back to the statement's prices.
+    console.warn("Coin prices unavailable:", (err as Error).message);
+  }
+  return out;
+}
+
+export function clearCoinCache() {
+  coinCache.clear();
+}

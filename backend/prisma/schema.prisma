@@ -31,6 +31,8 @@ model User {
   termsAcceptedAt DateTime?
   termsVersion    String?
   healthConsentAt DateTime?
+  // Investments page: { targets: { [group]: percent }, drift: points, fall: percent }. Null = not set.
+  investmentSettings Json?
 
   accounts          Account[]
   categories        Category[]
@@ -39,6 +41,8 @@ model User {
   budgetDefinitions BudgetTransactionDefinition[]
   months            Month[]
   investmentTrades  InvestmentTrade[]
+  investmentStatements InvestmentStatement[]
+  investmentValues  InvestmentValue[]
   habits            Habit[]
   habitLogs         HabitLog[]
   fitnessEntries    FitnessEntry[]
@@ -72,6 +76,8 @@ model Account {
   budgetDefinitionsFrom     BudgetTransactionDefinition[] @relation("BudgetFromAccount")
   budgetDefinitionsTo       BudgetTransactionDefinition[] @relation("BudgetToAccount")
   investmentTrades          InvestmentTrade[]
+  investmentStatement       InvestmentStatement?
+  investmentValues          InvestmentValue[]
 
   @@index([userId])
 }
@@ -212,6 +218,42 @@ model InvestmentTrade {
 
   @@index([userId])
   @@index([ticker, userId])
+}
+
+// What a broker's statement says about an investment account up to `asOf` (inclusive): positions, cash, money put in,
+// income, fees and year-end values. It is the starting point of the account; only trades and transactions dated after
+// it are added on top. Shape and checks: services/statement.ts.
+model InvestmentStatement {
+  id        String   @id @default(uuid())
+  asOf      DateTime
+  data      Json
+  updatedAt DateTime @updatedAt
+
+  accountId String  @unique
+  account   Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+}
+
+// Value of an investment account (holdings and cash) on a day, and the money put into it by then.
+// Past days come with a statement; since then a day is recorded when the Investments page is opened.
+model InvestmentValue {
+  id     String   @id @default(uuid())
+  date   DateTime
+  value  Float
+  putIn  Float
+
+  accountId String
+  account   Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@unique([accountId, date])
+  @@index([userId, date])
 }
 
 // ─── Habits ─────────────────────────────────────────────────────────────────
