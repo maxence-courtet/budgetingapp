@@ -94,7 +94,8 @@ try {
 
   // 3. Frontend (Better Auth stores its users in the same database)
   run("frontend", "npx", ["next", "dev", "--hostname", HOST], path.join(root, "frontend"), {
-    NEXT_PUBLIC_API_URL: "http://localhost:3001/api",
+    NEXT_PUBLIC_API_URL: "http://localhost:3000/backend",
+    DEV_API_PROXY: "http://localhost:3001/api",
     DATABASE_URL,
     BETTER_AUTH_SECRET: "dev-secret-0123456789abcdef0123456789abcdef",
     APP_BASE_URL: "http://localhost:3000",

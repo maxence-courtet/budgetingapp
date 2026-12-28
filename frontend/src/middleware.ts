@@ -12,7 +12,9 @@ export async function middleware(req: NextRequest) {
     pathname === '/api/mcp' ||
     pathname === '/login' ||
     pathname === '/reset-password' ||
-    pathname === '/api/health'
+    pathname === '/api/health' ||
+    // Local dev only: the API behind the page's address, which checks its own tokens
+    (process.env.DEV_API_PROXY && pathname.startsWith('/backend/'))
   ) {
     return NextResponse.next();
   }
